@@ -47,22 +47,29 @@ export const MESA: Zona[] = [
   z('PLACA_VIDEO', 222, 110, 34, 90, 'Video'),
 ];
 
+/**
+ * En el chasis la placa es la misma de la mesa, a escala: el punto (x, y) de la mesa va a
+ * (EN_CHASIS.x + (x - 220) · s, EN_CHASIS.y + (y - 40) · s). Así sus zonas coinciden con el dibujo.
+ */
+export const EN_CHASIS = { x: 160, y: 60, s: 0.75 };
+
+function aChasis(zona: Zona): Zona {
+  const { x, y, s } = EN_CHASIS;
+  return { ...zona, x: x + (zona.x - 220) * s, y: y + (zona.y - 40) * s, w: zona.w * s, h: zona.h * s };
+}
+
+const DE_LA_PLACA = ['EPS8', 'CPU_FAN', 'ATX24', 'PCIE_SUP', 'PCIE_INF', 'AUDIO', 'USBC', 'USB3', 'CHA_FAN', 'PANEL'];
+
+/** Tarjeta gráfica vista de canto en el chasis: 197 mm de largo a la escala de la placa (micro-ATX, 244 mm). */
+export const GPU_EN_CHASIS = { largo: 339, grosor: 66 };
+
 /** Chasis abierto, vista lateral (pasos 6 a 11). La placa va atrás (izquierda); el frente, a la derecha. */
 export const CHASIS: Zona[] = [
-  z('chasis-placa', 150, 60, 450, 410, 'Separadores micro-ATX'),
-  z('chasis-fuente', 130, 495, 300, 95, 'Espacio de la fuente'),
-  z('EPS8', 160, 70, 60, 24, 'EPS 8 pines'),
-  z('CPU_FAN', 330, 70, 60, 20, 'CPU_FAN'),
-  z('socket', 220, 110, 140, 140, 'Procesador'),
-  z('ATX24', 540, 130, 40, 120, '24 pines'),
-  z('PCIE_SUP', 165, 310, 390, 22, 'PCIe 5.0 ×16'),
-  z('PCIE_INF', 165, 380, 390, 22, 'PCIe inferior'),
-  z('GPU8', 445, 282, 50, 22, '8 pines'),
-  z('AUDIO', 160, 440, 50, 22, 'Audio'),
-  z('USBC', 222, 440, 45, 22, 'USB-C'),
-  z('USB3', 280, 440, 60, 22, 'USB 3'),
-  z('CHA_FAN', 355, 440, 60, 22, 'CHA_FAN'),
-  z('PANEL', 430, 440, 80, 22, 'Panel'),
+  z('chasis-placa', EN_CHASIS.x, EN_CHASIS.y, 560 * EN_CHASIS.s, 550 * EN_CHASIS.s, 'Separadores micro-ATX'),
+  z('chasis-fuente', 130, 498, 300, 92, 'Espacio de la fuente'),
+  ...MESA.filter((m) => DE_LA_PLACA.includes(m.id)).map(aChasis),
+  // Conector de 8 pines en el canto superior de la GPU, hacia el frente.
+  z('GPU8', 186 + GPU_EN_CHASIS.largo - 56, 286, 44, 22, '8 pines de la GPU'),
 ];
 
 /** Escritorio (paso 12). */

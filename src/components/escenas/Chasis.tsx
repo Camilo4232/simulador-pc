@@ -1,116 +1,188 @@
 import type { ArmadoEstado } from '../../logic/armado';
 import { componente, type IdComponente } from '../../data/componentes';
-import { C, Cable, Caja, EnZona, Ventilador, centro, porId } from './dibujo';
-import { CHASIS } from './zonas';
+import { CableTrenzado, Defs, M, VentiladorFrente, curva } from './Defs';
+import { Placa } from './Placa';
+import { CHASIS, EN_CHASIS, GPU_EN_CHASIS, type Zona } from './zonas';
 
-const Z = porId(CHASIS);
+const Z: Record<string, Zona> = Object.fromEntries(CHASIS.map((z) => [z.id, z]));
+const c = (id: string): [number, number] => {
+  const z = Z[id]!;
+  return [z.x + z.w / 2, z.y + z.h / 2];
+};
 
 function corto(id: string | undefined): string {
   if (!id) return '';
-  const c = componente(id as IdComponente);
-  return c.prueba ? `${c.referencia} (prueba)` : c.referencia;
+  const k = componente(id as IdComponente);
+  return k.prueba ? `${k.referencia} (prueba)` : k.referencia;
+}
+
+/** Tarjeta gráfica vista de canto (el lado con la marca), entrando en su ranura. */
+function Gpu({ y, nombre }: { y: number; nombre: string }) {
+  const x = 186;
+  const { largo, grosor } = GPU_EN_CHASIS;
+  return (
+    <g filter={M.sombra}>
+      <rect x={x} y={y - 12} width={largo} height={grosor} rx={8} fill={M.oscuro} stroke="#0c0d0f" strokeWidth={2} />
+      <rect x={x + 6} y={y - 8} width={largo - 12} height={10} rx={3} fill={M.metalOscuro} />
+      {/* rejilla de las aspas que asoman por el canto */}
+      <rect x={x + 30} y={y + 12} width={largo - 120} height={grosor - 32} rx={4} fill={M.rejilla} opacity={0.9} />
+      <text x={x + 40} y={y + grosor - 26} fontSize={13} fill="#e6e8ea" fontWeight={700}>{nombre}</text>
+      {/* soporte metálico de la parte trasera */}
+      <rect x={x - 26} y={y - 16} width={28} height={grosor + 10} rx={2} fill={M.metal} stroke="#6f737a" />
+      {/* conector de 8 pines */}
+      <rect x={x + largo - 52} y={y - 10} width={36} height={16} rx={2} fill="#0d0e10" stroke="#55595f" />
+    </g>
+  );
+}
+
+/** Fuente vista de lado, dentro de la cubierta: ventilador hacia abajo (rejilla en el borde inferior). */
+function Fuente({ nombre }: { nombre: string }) {
+  const f = Z['chasis-fuente']!;
+  return (
+    <g filter={M.sombra}>
+      <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={6} fill={M.oscuro} stroke="#0c0d0f" strokeWidth={2} />
+      <rect x={f.x + 10} y={f.y + f.h - 12} width={f.w - 20} height={8} rx={2} fill={M.rejilla} />
+      <rect x={f.x + 16} y={f.y + 16} width={f.w - 32} height={34} rx={4} fill="#121315" stroke="#3b3e43" />
+      <text x={f.x + f.w / 2} y={f.y + 38} fontSize={15} textAnchor="middle" fill="#e6e8ea" fontWeight={700}>{nombre}</text>
+      <text x={f.x + f.w / 2} y={f.y + 70} fontSize={11} textAnchor="middle" fill="#b9bdc2">ventilador hacia abajo ↓</text>
+    </g>
+  );
 }
 
 /** Chasis abierto, vista lateral (pasos 6 a 11). Atrás a la izquierda, frente a la derecha. Esquema, no a escala. */
 export function Chasis({ e, libre }: { e: ArmadoEstado; libre: boolean }) {
-  const placa = e.piezas['chasis-placa'] === 'board';
+  const placa = libre || e.piezas['chasis-placa'] === 'board';
   const gpuLugar = e.piezas.PCIE_SUP ? 'PCIE_SUP' : e.piezas.PCIE_INF ? 'PCIE_INF' : null;
-  const gpuZona = gpuLugar ? Z[gpuLugar] : undefined;
+  const gpuY = gpuLugar ? Z[gpuLugar]!.y : 0;
   const ordenados = !!e.flags.organizar;
   const fuente = e.piezas['chasis-fuente'];
-  const [fx, fy] = [Z['chasis-fuente']!.x + 260, Z['chasis-fuente']!.y + 20];
+  const f = Z['chasis-fuente']!;
+  const salidaFuente = { x: f.x + f.w - 40, y: f.y + 6 };
   return (
-    <g>
-      <rect x={0} y={0} width={1000} height={625} fill={C.mesa} />
-      {/* Chasis */}
-      <rect x={100} y={20} width={800} height={585} fill="#f8f8f8" stroke={C.linea} strokeWidth={4} rx={8} />
-      <text x={890} y={40} fontSize={13} textAnchor="end">Corsair FRAME 4000D RS · frente →</text>
-      <text x={110} y={40} fontSize={13}>← atrás</text>
-      {/* Cubierta de la fuente */}
-      <rect x={110} y={480} width={780} height={115} fill="#e2e2e2" stroke={C.linea} />
+    <>
+      <Defs />
+      {/* fondo: mesa de trabajo */}
+      <rect x={0} y={0} width={1000} height={625} fill={M.pared} />
+      <rect x={0} y={590} width={1000} height={35} fill={M.mesa} />
+
+      {/* Chasis: marco exterior y bandeja interior */}
+      <g filter={M.sombra}>
+        <rect x={88} y={12} width={824} height={600} rx={12} fill="#17191c" />
+      </g>
+      <rect x={88} y={12} width={824} height={600} rx={12} fill="none" stroke="#4a4e54" strokeWidth={2} />
+      <rect x={100} y={24} width={800} height={576} rx={6} fill="#2b2e33" />
+      <rect x={100} y={24} width={800} height={576} rx={6} fill={M.pistas} opacity={0.12} />
+      <text x={890} y={44} fontSize={12} textAnchor="end" fill="#b9bdc2">Corsair FRAME 4000D RS · frente →</text>
+      <text x={112} y={44} fontSize={12} fill="#b9bdc2">← atrás</text>
+
+      {/* Pasacables con goma, a la derecha de la placa */}
+      {[110, 230, 350].map((y) => (
+        <rect key={y} x={612} y={y} width={26} height={90} rx={13} fill="#111214" stroke="#55595f" strokeWidth={2} />
+      ))}
+
       {/* Tapas de los slots (atrás) */}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <rect key={i} x={110} y={300 + i * 30} width={30} height={22} fill={e.flags.tapas && i < 2 ? '#f8f8f8' : C.pieza} stroke={C.linea} strokeDasharray={e.flags.tapas && i < 2 ? '3 3' : undefined} />
-      ))}
-      <text x={125} y={295} fontSize={11} textAnchor="middle">slots</text>
-      {/* Ventiladores frontales RS120 */}
-      {[130, 270, 410].map((y) => <Ventilador key={y} cx={830} cy={y} r={55} />)}
-      <text x={830} y={470} fontSize={12} textAnchor="middle">3 × RS120</text>
-      {/* Separadores */}
-      {!placa && [[175, 85], [575, 85], [175, 300], [575, 300], [175, 450], [575, 450], [380, 85], [380, 450]].map(([x, y]) => (
-        <circle key={`${x}-${y}`} cx={x} cy={y} r={6} fill={e.flags.separadores ? C.piezaOscura : '#fff'} stroke={C.linea} strokeWidth={2} />
-      ))}
-      {!placa && e.flags.separadores && <text x={375} y={270} textAnchor="middle" fontSize={14}>Separadores micro-ATX verificados</text>}
-
-      {placa && (
-        <g>
-          <rect x={150} y={60} width={450} height={410} fill={C.placa} stroke={C.placaBorde} strokeWidth={3} rx={5} />
-          <text x={590} y={462} fontSize={11} textAnchor="end">placa micro-ATX</text>
-          <EnZona z={Z.EPS8} fill={C.pieza} texto="EPS 8" tam={11} />
-          <EnZona z={Z.CPU_FAN} fill={C.piezaOscura} texto="CPU_FAN" tam={10} colorTexto="#fff" />
-          <EnZona z={Z.ATX24} fill={C.pieza} texto="24" tam={12} />
-          <EnZona z={Z.PCIE_SUP} fill="#b8b8b8" texto={gpuLugar === 'PCIE_SUP' ? '' : 'PCIe 5.0 ×16'} tam={11} />
-          <EnZona z={Z.PCIE_INF} fill="#c9c9c9" texto={gpuLugar === 'PCIE_INF' ? '' : 'PCIe inferior'} tam={11} />
-          {(['AUDIO', 'USBC', 'USB3', 'CHA_FAN', 'PANEL'] as const).map((k) => (
-            <EnZona key={k} z={Z[k]} fill={C.pieza} texto={Z[k]?.etiqueta} tam={10} />
-          ))}
-          {/* Disipador y memoria vistos de lado */}
-          <rect x={215} y={100} width={150} height={150} fill="#8f8f8f" stroke={C.linea} rx={5} />
-          <Ventilador cx={290} cy={175} r={55} />
-          <text x={290} y={262} fontSize={11} textAnchor="middle">{corto(e.piezas.disipador)}</text>
-          {[400, 418, 436, 454].map((x, i) => (
-            <rect key={x} x={x} y={100} width={12} height={190} fill={i % 2 === 1 ? C.piezaOscura : '#b0b0b0'} stroke={C.linea} />
-          ))}
-          <text x={430} y={305} fontSize={11} textAnchor="middle">RAM</text>
-        </g>
-      )}
-
-      {/* Fuente */}
-      {fuente && Z['chasis-fuente'] && (
-        <g>
-          <EnZona z={Z['chasis-fuente']} fill={C.piezaOscura} texto={corto(fuente)} tam={14} colorTexto="#fff" />
-          <text x={Z['chasis-fuente'].x + 150} y={Z['chasis-fuente'].y + 80} fontSize={11} fill="#fff" textAnchor="middle">ventilador hacia abajo ↓</text>
-        </g>
-      )}
-      {/* Cables de la fuente */}
-      {e.cables['cable-24'] && <Cable x1={fx} y1={fy} x2={centro(Z.ATX24)[0]} y2={centro(Z.ATX24)[1]} grosor={ordenados ? 5 : 7} />}
-      {e.cables['cable-eps'] && <Cable x1={fx - 100} y1={fy} x2={centro(Z.EPS8)[0]} y2={centro(Z.EPS8)[1]} grosor={ordenados ? 4 : 6} />}
-      {e.cables['cable-pcie8'] && gpuZona && <Cable x1={fx + 20} y1={fy} x2={centro(Z.GPU8)[0]} y2={centro(Z.GPU8)[1]} grosor={ordenados ? 4 : 6} />}
-      {/* Cables del panel frontal */}
-      {(['cable-power', 'cable-usb3', 'cable-usbc', 'cable-audio', 'cable-fans'] as const).map((k) => {
-        const destino = e.cables[k];
-        if (!destino) return null;
-        const [x2, y2] = centro(Z[destino]);
-        return <Cable key={k} x1={770} y1={k === 'cable-fans' ? 420 : 460} x2={x2} y2={y2} grosor={ordenados ? 2 : 3} />;
+      {Array.from({ length: 5 }, (_, i) => {
+        const y = 284 + i * 35;
+        const quitada = e.flags.tapas && i < 2;
+        return (
+          <g key={i}>
+            <rect x={104} y={y} width={44} height={26} rx={2} fill={quitada ? '#0e0f11' : M.metal} stroke="#6f737a" />
+            {!quitada && [0, 1, 2].map((k) => <rect key={k} x={112 + k * 11} y={y + 7} width={6} height={12} rx={2} fill="#5a5e64" />)}
+          </g>
+        );
       })}
-      {!ordenados && Object.keys(e.cables).length > 2 && (
-        <path d="M 620 200 q 60 40 0 80 q -60 40 0 80" stroke={C.cable} strokeWidth={3} fill="none" strokeDasharray="6 4" />
+
+      {/* Frente: malla y 3 ventiladores RS120 */}
+      <rect x={760} y={60} width={130} height={410} rx={6} fill={M.malla} stroke="#3b3e43" />
+      {[135, 265, 395].map((y) => <VentiladorFrente key={y} cx={825} cy={y} r={52} girando={!!e.flags.encendido} />)}
+      <text x={825} y={486} fontSize={11} textAnchor="middle" fill="#b9bdc2">3 × RS120</text>
+
+      {/* Separadores para micro-ATX */}
+      {!placa && [[175, 75], [565, 75], [175, 300], [565, 300], [175, 455], [565, 455], [380, 75], [380, 455]].map(([x, y]) => (
+        <g key={`${x}-${y}`}>
+          <circle cx={x} cy={y} r={9} fill={e.flags.separadores ? M.dorado : M.metal} stroke="#6f737a" strokeWidth={1.5} />
+          <circle cx={x} cy={y} r={3.5} fill="#111214" />
+        </g>
+      ))}
+      {!placa && e.flags.separadores && (
+        <text x={370} y={270} textAnchor="middle" fontSize={15} fill="#e6e8ea">Separadores micro-ATX verificados</text>
+      )}
+
+      {/* Placa montada: la misma de la mesa, a escala */}
+      {placa && (
+        <g transform={`translate(${EN_CHASIS.x - 220 * EN_CHASIS.s} ${EN_CHASIS.y - 40 * EN_CHASIS.s}) scale(${EN_CHASIS.s})`}>
+          <Placa e={e} enChasis />
+        </g>
+      )}
+
+      {/* Cubierta de la fuente */}
+      <rect x={100} y={480} width={800} height={120} fill="#1f2125" />
+      <rect x={100} y={480} width={800} height={6} fill={M.metalOscuro} />
+      <rect x={470} y={500} width={270} height={70} rx={6} fill={M.rejilla} opacity={0.85} />
+      <text x={605} y={590} fontSize={11} textAnchor="middle" fill="#8f9399">cubierta de la fuente</text>
+      {fuente ? <Fuente nombre={corto(fuente)} /> : (
+        <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={6} fill="#141518" stroke="#3b3e43" strokeDasharray="6 5" />
       )}
 
       {/* Tarjeta gráfica */}
-      {gpuZona && (
+      {gpuLugar && <Gpu y={gpuY} nombre={corto(e.piezas[gpuLugar])} />}
+      {gpuLugar && e.flags.tornillos && (
         <g>
-          <rect x={gpuZona.x} y={gpuZona.y - 28} width={330} height={56} fill={C.piezaOscura} stroke={C.linea} rx={4} />
-          <text x={gpuZona.x + 160} y={gpuZona.y + 4} fontSize={13} fill="#fff" textAnchor="middle">{corto(e.piezas[gpuLugar!])}</text>
-          {gpuLugar === 'PCIE_SUP' && <EnZona z={Z.GPU8} fill="#e0e0e0" texto="8 pines" tam={10} />}
-          {e.flags.brazo && <rect x={gpuZona.x + 290} y={gpuZona.y + 28} width={10} height={480 - gpuZona.y - 28} fill={C.pieza} stroke={C.linea} />}
-          {e.flags.tornillos && <circle cx={125} cy={gpuZona.y} r={6} fill={C.linea} />}
+          <circle cx={126} cy={gpuY + 6} r={6} fill={M.metal} stroke="#55595f" />
+          <circle cx={126} cy={gpuY + 41} r={6} fill={M.metal} stroke="#55595f" />
         </g>
       )}
+      {gpuLugar && e.flags.brazo && (
+        <rect x={186 + GPU_EN_CHASIS.largo - 30} y={gpuY + GPU_EN_CHASIS.grosor - 12} width={14} height={480 - (gpuY + GPU_EN_CHASIS.grosor - 12)}
+          rx={3} fill={M.metal} stroke="#6f737a" />
+      )}
 
-      {/* Paneles */}
+      {/* Cables de la fuente */}
+      {e.cables['cable-24'] && (
+        <CableTrenzado grosor={ordenados ? 12 : 14}
+          d={ordenados ? `M ${salidaFuente.x} ${salidaFuente.y} C 640 470, 640 200, ${c('ATX24')[0] + 14} ${c('ATX24')[1]}`
+            : `M ${salidaFuente.x} ${salidaFuente.y} C 720 420, 520 260, 700 220 S 600 160, ${c('ATX24')[0] + 14} ${c('ATX24')[1]}`} />
+      )}
+      {e.cables['cable-eps'] && (
+        <CableTrenzado grosor={ordenados ? 7 : 8}
+          d={ordenados ? `M ${f.x + 20} ${f.y + 6} C 118 400, 118 60, ${c('EPS8')[0]} ${c('EPS8')[1] - 8}`
+            : `M ${f.x + 20} ${f.y + 6} C 300 380, 140 200, 260 150 S 150 40, ${c('EPS8')[0]} ${c('EPS8')[1] - 8}`} />
+      )}
+      {e.cables['cable-pcie8'] && Z.GPU8 && (
+        <CableTrenzado grosor={ordenados ? 7 : 8}
+          d={ordenados ? curva(salidaFuente.x - 30, salidaFuente.y, c('GPU8')[0], c('GPU8')[1], 0.7)
+            : `M ${salidaFuente.x - 30} ${salidaFuente.y} C 700 360, 420 420, 560 340 S 520 280, ${c('GPU8')[0]} ${c('GPU8')[1]}`} />
+      )}
+      {/* Cables del panel frontal */}
+      {(['cable-power', 'cable-usb3', 'cable-usbc', 'cable-audio', 'cable-fans'] as const).map((k, i) => {
+        const destino = e.cables[k];
+        if (!destino || !Z[destino]) return null;
+        const [x2, y2] = c(destino);
+        const x1 = k === 'cable-fans' ? 770 : 760;
+        const y1 = k === 'cable-fans' ? 400 : 470 - i * 6;
+        return <CableTrenzado key={k} grosor={4} d={ordenados ? `M ${x1} ${y1} C 700 ${y1 + 4}, ${x2} 474, ${x2} ${y2 + 6}` : curva(x1, y1, x2, y2 + 6, 0.35)} />;
+      })}
+      {!ordenados && Object.keys(e.cables).filter((k) => k !== 'cable-cooler-fan').length > 2 && (
+        <path d="M 648 160 q 70 50 0 100 q -70 50 0 100" stroke="#16171a" strokeWidth={6} fill="none" opacity={0.9} />
+      )}
+
+      {/* Panel de vidrio */}
       {!libre && !e.flags.paneles && (
         <g>
-          <rect x={100} y={20} width={800} height={585} fill="#bdbdbd" fillOpacity={0.55} stroke={C.linea} strokeWidth={4} rx={8} />
-          <text x={500} y={300} fontSize={26} textAnchor="middle">Panel lateral puesto</text>
+          <rect x={92} y={16} width={816} height={592} rx={10} fill="#9aa1a8" opacity={0.35} />
+          <rect x={92} y={16} width={816} height={592} rx={10} fill={M.vidrio} />
+          <rect x={360} y={276} width={280} height={52} rx={8} fill="#111214" opacity={0.85} />
+          <text x={500} y={308} fontSize={18} textAnchor="middle" fill="#f2f3f5">Panel de vidrio puesto</text>
         </g>
       )}
       {e.flags.cerrar && (
         <g>
-          <rect x={100} y={20} width={800} height={585} fill="#bdbdbd" fillOpacity={0.35} stroke={C.linea} strokeWidth={4} rx={8} />
-          <Caja x={340} y={270} w={320} h={60} fill="#ffffff" texto="Paneles cerrados" tam={22} />
+          <rect x={92} y={16} width={816} height={592} rx={10} fill="#9aa1a8" opacity={0.2} />
+          <rect x={92} y={16} width={816} height={592} rx={10} fill={M.vidrio} />
+          <rect x={370} y={20} width={260} height={40} rx={8} fill="#111214" opacity={0.85} />
+          <text x={500} y={46} fontSize={16} textAnchor="middle" fill="#f2f3f5">Paneles cerrados</text>
         </g>
       )}
-    </g>
+    </>
   );
 }

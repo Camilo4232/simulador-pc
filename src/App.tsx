@@ -6,6 +6,7 @@ import { Compatibilidad } from './views/Compatibilidad';
 import { Consumo } from './views/Consumo';
 import { Presupuesto } from './views/Presupuesto';
 import { Encendido } from './views/Encendido';
+import { Defs } from './components/escenas/Defs';
 import type { IdComponente } from './data/componentes';
 import { estadoInicial, montajeDe, reducir, siguienteAccionAutomatica, type ArmadoEstado, type Modo } from './logic/armado';
 
@@ -113,7 +114,21 @@ export default function App() {
 
   return (
     <div className={`app${presentacion ? ' presentacion' : ''}`}>
+      {/* Degradados y texturas que usan los íconos y las escenas */}
+      <svg className="defs-globales" aria-hidden="true"><Defs /></svg>
       <header className="barra-superior">
+        <div className="marca">
+          <svg viewBox="0 0 48 48" width={30} height={30} aria-hidden="true">
+            <rect x={11} y={4} width={26} height={40} rx={4} fill="#2b2e33" stroke="#8a9097" />
+            <circle cx={30} cy={13} r={3.5} fill="#c9ccd0" />
+            <circle cx={30} cy={24} r={3.5} fill="#c9ccd0" />
+            <rect x={15} y={36} width={10} height={3} rx={1} fill="#4cc26a" />
+          </svg>
+          <span>
+            Simulador de armado
+            <small>Estación para diseño gráfico</small>
+          </span>
+        </div>
         <nav className="pestanas" aria-label="Secciones">
           {VISTAS.map((v) => (
             <button

@@ -126,6 +126,16 @@ export function Compatibilidad({ montaje, libre }: Props) {
         </div>
       )}
 
+      <div className="cifras">
+        {(['cumple', 'advertencia', 'incompatible', 'pendiente'] as const).map((est) => (
+          <div key={est} className={`cifra cifra-${est}`}>
+            <p className="cifra-titulo">{{ cumple: 'Cumplen', advertencia: 'Advertencias', incompatible: 'Incompatibles', pendiente: 'Pendientes' }[est]}</p>
+            <p className="cifra-valor">{reglas.filter((r) => r.estado === est).length} <small style={{ fontSize: '0.5em', fontWeight: 400 }}>de 10</small></p>
+          </div>
+        ))}
+      </div>
+
+      <div className="contenedor-tabla">
       <table className="tabla">
         <thead>
           <tr>
@@ -152,6 +162,7 @@ export function Compatibilidad({ montaje, libre }: Props) {
           ))}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

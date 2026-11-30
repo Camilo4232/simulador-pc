@@ -19,22 +19,33 @@ export function Consumo({ mejoraGpu, setMejoraGpu, fuente, libre, setFuente }: P
   return (
     <section>
       <h2>Consumo eléctrico</h2>
-      <table className="tabla tabla-angosta">
-        <tbody>
-          <tr>
-            <td>Procesador (PPT)</td>
-            <td className="num">{c.cpuW} W</td>
-          </tr>
-          <tr>
-            <td>Tarjeta gráfica{mejoraGpu ? ` (${MEJORA_GPU.nombre})` : ''}</td>
-            <td className="num">{c.gpuW} W</td>
-          </tr>
-          <tr>
-            <td>Placa, memoria, SSD, 5 ventiladores y USB (reserva)</td>
-            <td className="num">{c.reservaW} W</td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="cifras">
+        <div className="cifra">
+          <p className="cifra-titulo">Procesador (PPT)</p>
+          <p className="cifra-valor">{c.cpuW} W</p>
+          <p className="cifra-detalle">{componente('cpu').referencia}</p>
+        </div>
+        <div className="cifra">
+          <p className="cifra-titulo">Tarjeta gráfica</p>
+          <p className="cifra-valor">{c.gpuW} W</p>
+          <p className="cifra-detalle">{mejoraGpu ? MEJORA_GPU.nombre : 'RTX 5060'}</p>
+        </div>
+        <div className="cifra">
+          <p className="cifra-titulo">Reserva</p>
+          <p className="cifra-valor">{c.reservaW} W</p>
+          <p className="cifra-detalle">Placa, memoria, SSD, 5 ventiladores y USB</p>
+        </div>
+        <div className="cifra cifra-destacada">
+          <p className="cifra-titulo">Consumo máximo estimado</p>
+          <p className="cifra-valor">{c.totalW} W</p>
+          <p className="cifra-detalle">Fuente de {c.fuenteW} W</p>
+        </div>
+        <div className={`cifra ${malo ? 'cifra-incompatible' : 'cifra-cumple'}`}>
+          <p className="cifra-titulo">Carga de la fuente</p>
+          <p className="cifra-valor">{formatoPorcentaje(c.carga)}</p>
+          <p className="cifra-detalle">{malo ? `${c.fuenteW} W < ${c.gpuRecomendadaW} W recomendados` : `≥ ${c.gpuRecomendadaW} W recomendados para la GPU`}</p>
+        </div>
+      </div>
 
       <div className="calculos">
         {c.lineas.map((l) => (
@@ -49,11 +60,11 @@ export function Consumo({ mejoraGpu, setMejoraGpu, fuente, libre, setFuente }: P
         <div className="barra-marca" style={{ left: '50%' }} title="50 %" />
       </div>
       <p className="barra-leyenda">
-        Carga de la fuente de {c.fuenteW} W: {formatoPorcentaje(c.carga)} · marca en el 50 %
+        Carga de la fuente de {c.fuenteW} W: <strong>{formatoPorcentaje(c.carga)}</strong> · la línea marca el 50 %
       </p>
       <p className="nota">{NOTA_EFICIENCIA}</p>
 
-      <div className="controles secundario">
+      <div className="controles tarjeta secundario">
         <label className="interruptor">
           <input type="checkbox" checked={mejoraGpu} onChange={(e) => setMejoraGpu(e.target.checked)} />
           Simular mejora a {MEJORA_GPU.nombre} ({MEJORA_GPU.consumoW} W)

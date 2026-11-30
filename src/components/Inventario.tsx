@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { PIEZA_DE_PRUEBA } from '../data/componentes';
+import { IconoPieza } from './IconoPieza';
 
 export interface ItemInventario {
   id: string;
@@ -33,7 +34,7 @@ function Item({ item, elegido, onElegir }: { item: ItemInventario; elegido: bool
         data-pieza={item.id}
         onClick={() => onElegir(item.id)}
       >
-        {item.icono}
+        {item.icono ?? <IconoPieza id={item.id} />}
         <span className="item-texto">
           {item.texto}
           {item.puesto && <span className="item-puesto"> · instalada</span>}

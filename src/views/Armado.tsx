@@ -10,6 +10,7 @@ import {
   tareasDelPaso, type Accion, type ArmadoEstado,
 } from '../logic/armado';
 import { Inventario, type ItemInventario } from '../components/Inventario';
+import { IconoPieza } from '../components/IconoPieza';
 import { FichaComponente } from '../components/FichaComponente';
 import { Escena } from '../components/escenas/Escena';
 import { MesaDeTrabajo } from '../components/escenas/MesaDeTrabajo';
@@ -57,8 +58,9 @@ function CpuIcono({ rot }: { rot: number }) {
   return (
     <svg viewBox="0 0 40 40" className="item-icono" aria-hidden="true">
       <g transform={`rotate(${rot} 20 20)`}>
-        <rect x={4} y={4} width={32} height={32} fill="#e6e6e6" stroke="#111" strokeWidth={2} />
-        <path d="M 7 33 l 9 0 l -9 -9 z" fill="#8a6d1f" />
+        <rect x={4} y={4} width={32} height={32} rx={4} fill="url(#g-metal)" stroke="#6f737a" strokeWidth={1.5} />
+        <rect x={9} y={9} width={22} height={22} rx={3} fill="none" stroke="#a7abb0" />
+        <path d="M 7 33 l 9 0 l -9 -9 z" fill="url(#g-dorado)" />
       </g>
     </svg>
   );
@@ -166,7 +168,12 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
 
   const items = useMemo(() => itemsDeEscena(escena, e), [escena, e]);
 
-  const zonasEscena = escena === 'mesa' ? (e.piezas.caja === 'board' ? MESA : MESA_INICIO) : escena === 'chasis' ? CHASIS : escena === 'escritorio' ? ESCRITORIO : [];
+  const zonasBase = escena === 'mesa' ? (e.piezas.caja === 'board' ? MESA : MESA_INICIO) : escena === 'chasis' ? CHASIS : escena === 'escritorio' ? ESCRITORIO : [];
+  // Con la GPU en la ranura inferior, su conector de 8 pines baja con ella.
+  const bajada = (CHASIS.find((z) => z.id === 'PCIE_INF')?.y ?? 0) - (CHASIS.find((z) => z.id === 'PCIE_SUP')?.y ?? 0);
+  const zonasEscena = escena === 'chasis' && e.piezas.PCIE_INF
+    ? zonasBase.map((z) => (z.id === 'GPU8' ? { ...z, y: z.y + bajada } : z))
+    : zonasBase;
   const sig = siguienteTarea(e);
   let activas: string[];
   let destacadas: string[] = [];
@@ -217,7 +224,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
             {PASOS.map((p) => {
               const hecho = pasoCompleto(e, p.numero);
               return (
-                <li key={p.numero}>
+                <li key={p.numero} className={hecho ? 'tramo-hecho' : undefined}>
                   <button
                     className={`progreso-paso${hecho ? ' hecho' : ''}${p.numero === e.paso ? ' actual' : ''}`}
                     onClick={() => dispatch({ tipo: 'irPaso', paso: p.numero })}
@@ -249,7 +256,8 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
 
           <div className="armado-centro">
             <h2 className="armado-titulo">
-              {libre ? 'Modo libre' : `Paso ${paso.numero} de 15 · ${paso.titulo}`}
+              <small>{libre ? 'Modo libre · cualquier orden' : `Paso ${paso.numero} de 15`}</small>
+              {libre ? { mesa: 'Mesa de trabajo', chasis: 'Chasis', escritorio: 'Escritorio', encendido: 'Encendido' }[escena] : paso.titulo}
             </h2>
             {escena === 'mesa' && (
               <Escena titulo="Mesa de trabajo" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
@@ -293,7 +301,8 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
 
             {e.mensaje && (
               <p className={`mensaje mensaje-${e.mensaje.tipo}`} role="status" aria-live="polite">
-                {e.mensaje.texto}
+                <span className="mensaje-icono" aria-hidden="true">{{ exito: '✓', error: '✕', advertencia: '!', info: 'i' }[e.mensaje.tipo]}</span>
+                <span>{e.mensaje.texto}</span>
               </p>
             )}
 
@@ -323,14 +332,14 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
           <aside className="panel-info" aria-label="Información">
             {!libre && (
               <div className="info-paso">
-                <h3>{paso.titulo}</h3>
                 <p><strong>Qué hacer:</strong> {paso.instruccion}</p>
                 <p><strong>Por qué:</strong> {paso.explicacion}</p>
                 {paso.errorComun && <p className="error-comun"><strong>Error común:</strong> {paso.errorComun}</p>}
                 <ul className="tareas">
                   {tareasDelPaso(e.paso).map((t) => (
                     <li key={t.id} className={t.hecha(e) ? 'tarea-hecha' : sig?.id === t.id ? 'tarea-siguiente' : undefined}>
-                      <span aria-hidden="true">{t.hecha(e) ? '✓' : sig?.id === t.id ? '→' : '·'}</span> {t.texto}
+                      <span className="tarea-marca" aria-hidden="true">{t.hecha(e) ? '✓' : sig?.id === t.id ? '→' : ''}</span>
+                      <span>{t.texto}</span>
                     </li>
                   ))}
                 </ul>
@@ -349,7 +358,12 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
         </div>
       </section>
       <DragOverlay dropAnimation={null}>
-        {arrastrando ? <div className="arrastre">{items.find((i) => i.id === arrastrando)?.texto ?? arrastrando}</div> : null}
+        {arrastrando ? (
+          <div className="arrastre">
+            <IconoPieza id={arrastrando} tam={34} />
+            {items.find((i) => i.id === arrastrando)?.texto ?? arrastrando}
+          </div>
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
