@@ -23,6 +23,7 @@ export const VISTAS: { id: Vista; texto: string }[] = [
 ];
 
 function leerPresentacion(): boolean {
+  if (window.location.hash.endsWith('-p')) return true;
   try {
     return localStorage.getItem('simulador-presentacion') === '1';
   } catch {
