@@ -1,24 +1,435 @@
+/* Estilo sobrio para proyector: blanco, negro y grises; color solo para estados (sección 3). */
 :root {
   --fondo: #ffffff;
   --texto: #111111;
-  --gris-1: #f2f2f2;
-  --gris-2: #d9d9d9;
-  --gris-3: #8c8c8c;
-  --gris-4: #4d4d4d;
-  --cumple: #1b7f3b;
-  --incompatible: #c62828;
-  --advertencia: #b26a00;
+  --gris-1: #f4f4f4;
+  --gris-2: #dcdcdc;
+  --gris-3: #8a8a8a;
+  --gris-4: #4a4a4a;
+  --gris-5: #2a2a2a;
+  --cumple: #1b7a38;
+  --cumple-fondo: #e6f4ea;
+  --incompatible: #c0261f;
+  --incompatible-fondo: #fdeceb;
+  --advertencia: #a35f00;
+  --advertencia-fondo: #fff4e0;
+  --foco: #111111;
   --base: 16px;
+  --radio: 6px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: var(--base);
+  line-height: 1.45;
   color: var(--texto);
   background: var(--fondo);
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
+  margin: 0;
+  background: var(--fondo);
+}
+
+.presentacion {
+  --base: 22px;
+  font-size: var(--base);
+}
+
+.presentacion .secundario {
+  display: none !important;
+}
+
+h1, h2, h3, h4 {
+  line-height: 1.2;
+  margin: 0.6em 0 0.4em;
+}
+
+/* --- Barra superior y pestañas --- */
+.barra-superior {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.8rem;
+  border-bottom: 2px solid var(--texto);
+  background: var(--fondo);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.pestana {
+  font: inherit;
+  font-size: 0.95em;
+  border: 1px solid transparent;
+  background: none;
+  padding: 0.35em 0.7em;
+  border-radius: var(--radio);
+  cursor: pointer;
+  color: var(--gris-4);
+}
+
+.pestana:hover {
+  background: var(--gris-1);
+}
+
+.pestana.activa {
+  color: var(--fondo);
+  background: var(--texto);
+}
+
+.barra-derecha {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.modo-actual {
+  font-size: 0.9em;
+  color: var(--gris-4);
+}
+
+.contenido {
+  padding: 0.8rem 1.2rem 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* --- Botones --- */
+.boton {
+  font: inherit;
+  padding: 0.5em 1em;
+  border: 2px solid var(--texto);
+  background: var(--fondo);
+  color: var(--texto);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.boton:hover:not(:disabled) {
+  background: var(--gris-1);
+}
+
+.boton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.boton-principal {
+  background: var(--texto);
+  color: var(--fondo);
+}
+
+.boton-principal:hover:not(:disabled) {
+  background: var(--gris-5);
+}
+
+.boton-chico {
+  font-size: 0.85em;
+  padding: 0.3em 0.7em;
+  border-width: 1px;
+}
+
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* --- Inicio --- */
+.inicio {
+  max-width: 900px;
+  margin: 2rem auto;
+  text-align: center;
+}
+
+.inicio h1 {
+  font-size: 2.4em;
+}
+
+.inicio-materia {
+  color: var(--gris-4);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.85em;
+}
+
+.inicio-subtitulo {
+  font-size: 1.2em;
+}
+
+.inicio-datos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  text-align: left;
+  max-width: 640px;
+  margin: 1.5rem auto;
+}
+
+.inicio-datos dt {
+  font-weight: 600;
+}
+
+.inicio-datos dd {
   margin: 0;
 }
 
-.contenedor {
-  padding: 1rem;
+.inicio-botones {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.inicio-botones .boton {
+  font-size: 1.1em;
+}
+
+.nota {
+  color: var(--gris-4);
+  font-size: 0.9em;
+}
+
+/* --- Fichas de componentes --- */
+.titulo-bloque {
+  border-bottom: 1px solid var(--gris-2);
+  padding-bottom: 0.2em;
+  margin-top: 1.4em;
+}
+
+.rejilla-fichas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.8rem;
+}
+
+.ficha {
+  border: 1px solid var(--gris-2);
+  border-radius: var(--radio);
+  padding: 0.8rem 1rem;
+  background: var(--fondo);
+}
+
+.ficha-prueba {
+  border-style: dashed;
+  border-color: var(--gris-3);
+  background: var(--gris-1);
+}
+
+.ficha-tipo {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--gris-4);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ficha h3 {
+  margin: 0.15em 0 0.3em;
+  font-size: 1.15em;
+}
+
+.ficha-aviso {
+  margin: 0;
+  font-weight: 600;
+  color: var(--advertencia);
+}
+
+.ficha-especificaciones {
+  margin: 0.4em 0;
+}
+
+.ficha-precio {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0.5em 0;
+}
+
+.ficha-precio dt {
+  color: var(--gris-4);
+}
+
+.ficha-precio dd {
+  margin: 0;
+}
+
+.ficha-justificacion {
+  border-top: 1px solid var(--gris-2);
+  margin-top: 0.5em;
+}
+
+.ficha-justificacion h4 {
+  font-size: 0.95em;
+}
+
+/* --- Tablas --- */
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.8rem 0;
+}
+
+.tabla-angosta {
+  max-width: 820px;
+}
+
+.tabla th, .tabla td {
+  border-bottom: 1px solid var(--gris-2);
+  padding: 0.45em 0.6em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tabla th {
+  border-bottom: 2px solid var(--texto);
+}
+
+.num {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fila-total td {
+  font-weight: 700;
+}
+
+.fila-incompatible {
+  background: var(--incompatible-fondo);
+}
+
+.fila-advertencia {
+  background: var(--advertencia-fondo);
+}
+
+/* --- Estados --- */
+.estado {
+  display: inline-block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-cumple {
+  color: var(--cumple);
+}
+
+.estado-incompatible {
+  color: var(--incompatible);
+}
+
+.estado-advertencia {
+  color: var(--advertencia);
+}
+
+.estado-pendiente {
+  color: var(--gris-3);
+}
+
+.texto-incompatible {
+  color: var(--incompatible);
+  font-weight: 600;
+}
+
+/* --- Cálculos como texto plano --- */
+.calculos {
+  background: var(--gris-1);
+  border-left: 4px solid var(--texto);
+  padding: 0.5em 1em;
+  margin: 0.8rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.calculos p {
+  margin: 0.3em 0;
+}
+
+/* --- Compatibilidad: selector y probador --- */
+.selector-origen {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+
+.probador {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.6rem 1rem;
+  padding: 0.8rem;
+  border: 1px dashed var(--gris-3);
+  border-radius: var(--radio);
+}
+
+.probador label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+select {
+  font: inherit;
+  font-weight: normal;
+  padding: 0.3em;
+}
+
+/* --- Consumo --- */
+.barra {
+  position: relative;
+  height: 2.2em;
+  max-width: 820px;
+  border: 2px solid var(--texto);
+  border-radius: var(--radio);
+  background: var(--gris-1);
+  overflow: hidden;
+}
+
+.barra-relleno {
+  height: 100%;
+  background: var(--cumple);
+}
+
+.barra-mala {
+  background: var(--incompatible);
+}
+
+.barra-marca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--texto);
+}
+
+.barra-leyenda {
+  margin: 0.3em 0;
+}
+
+.controles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.interruptor {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.interruptor input {
+  width: 1.2em;
+  height: 1.2em;
 }
