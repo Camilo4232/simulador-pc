@@ -63,7 +63,7 @@ export function Bios({ e, dispatch, rapido }: Props) {
     return (
       <div className="pantalla">
         <p className="pantalla-aviso">Advertencia (regla 10): {avisoMonitor.explicacion}</p>
-        <button className="boton boton-pantalla" onClick={() => dispatch({ tipo: 'hacer', id: 'aviso-visto' })}>
+        <button className="boton boton-pantalla" data-accion="aviso-visto" onClick={() => dispatch({ tipo: 'hacer', id: 'aviso-visto' })}>
           Continuar de todos modos
         </button>
       </div>
@@ -124,13 +124,13 @@ export function Bios({ e, dispatch, rapido }: Props) {
           <dd>{e.cables['cable-cooler-fan'] === 'CPU_FAN' ? 'Detectado' : 'No detectado'}</dd>
           <dt>EXPO</dt>
           <dd>
-            <button className="boton boton-pantalla" aria-pressed={!!e.flags.expo} onClick={() => dispatch({ tipo: 'hacer', id: 'expo' })}
+            <button className="boton boton-pantalla" aria-pressed={!!e.flags.expo} data-accion="expo" onClick={() => dispatch({ tipo: 'hacer', id: 'expo' })}
               disabled={!!e.flags.expo}>
               {e.flags.expo ? 'Activado' : 'Desactivado — activar'}
             </button>
           </dd>
         </dl>
-        <button className="boton boton-pantalla" onClick={() => dispatch({ tipo: 'hacer', id: 'guardar' })}>
+        <button className="boton boton-pantalla" data-accion="guardar" onClick={() => dispatch({ tipo: 'hacer', id: 'guardar' })}>
           Guardar y salir
         </button>
       </div>

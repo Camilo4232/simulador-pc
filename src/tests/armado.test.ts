@@ -84,6 +84,30 @@ describe('Advertencias y errores del armado', () => {
     expect(evaluar(montajeDe(e)).find((r) => r.id === 2)?.estado).toBe('advertencia');
   });
 
+  it('memoria: cualquier módulo primero, cualquier ranura, y se puede mover después', () => {
+    let e = reducir(hastaPaso(3), { tipo: 'soltar', fuente: 'ram-2', objetivo: 'B1' });
+    expect(e.piezas.B1).toBe('ram-2');
+    expect(e.mensaje?.tipo).toBe('advertencia');
+    e = reducir(e, { tipo: 'soltar', fuente: 'ram-1', objetivo: 'A1' });
+    expect(e.piezas.A1).toBe('ram-1');
+    expect(pasoCompleto(e, 3)).toBe(true);
+    // Ranura ocupada: error, no se pisa.
+    expect(reducir(e, { tipo: 'soltar', fuente: 'ram-1', objetivo: 'B1' }).mensaje?.tipo).toBe('error');
+    // Moverlos a A2 y B2: queda en cumple.
+    e = aplicar(e, { tipo: 'soltar', fuente: 'ram-1', objetivo: 'A2' }, { tipo: 'soltar', fuente: 'ram-2', objetivo: 'B2' });
+    expect(e.piezas.A1).toBeUndefined();
+    expect(e.piezas.B1).toBeUndefined();
+    expect(e.mensaje?.tipo).toBe('exito');
+    expect(evaluar(montajeDe(e)).find((r) => r.id === 2)?.estado).toBe('cumple');
+  });
+
+  it('cada ranura de memoria acepta un módulo (A1, A2, B1, B2)', () => {
+    for (const r of ['A1', 'A2', 'B1', 'B2'] as const) {
+      const e = reducir(hastaPaso(3), { tipo: 'soltar', fuente: 'ram-1', objetivo: r });
+      expect(e.piezas[r]).toBe('ram-1');
+    }
+  });
+
   it('SSD en M.2_2 da advertencia', () => {
     const e = aplicar(hastaPaso(4), { tipo: 'hacer', id: 'm2-disipador-fuera' }, { tipo: 'hacer', id: 'm2-plastico' },
       { tipo: 'soltar', fuente: 'ssd', objetivo: 'M2_2' });

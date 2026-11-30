@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent,
+  DndContext, DragOverlay, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import { PASOS, CHECKLIST_MONITOR, CHECKLIST_WINDOWS, type Escena as TipoEscena } from '../data/pasos';
 import { componente, type IdComponente, type IdDiseno } from '../data/componentes';
 import {
-  CABLES, MODULOS_RAM, RANURAS_M2, RANURAS_RAM, TAREAS, pasoCompleto, siguienteAccionAutomatica, siguienteTarea,
+  CABLES, MODULOS_RAM, RANURAS_M2, RANURAS_RAM, TAREAS, pasoCompleto, reubicable, siguienteAccionAutomatica, siguienteTarea,
   tareasDelPaso, type Accion, type ArmadoEstado,
 } from '../logic/armado';
 import { Inventario, type ItemInventario } from '../components/Inventario';
@@ -103,9 +104,20 @@ function itemsDeEscena(escena: TipoEscena, e: ArmadoEstado): ItemInventario[] {
     // Guiado: se ocultan las ya puestas; se habilita solo lo del paso actual y se resalta lo siguiente.
     const sig = siguienteTarea(e);
     const delPaso = new Set(tareasDelPaso(e.paso).filter((t) => !t.hecha(e)).flatMap((t) => t.zonas));
+    // Las piezas ya puestas que admiten otro lugar (memoria, SSD, GPU, cable del monitor) siguen en el inventario
+    // durante su paso, para poder moverlas.
     items = items
-      .filter((i) => !(i.id === 'board' ? (escena === 'mesa' ? e.piezas.caja === 'board' || e.piezas['chasis-placa'] : e.piezas['chasis-placa']) : i.puesto))
+      .filter((i) => {
+        if (i.id === 'board') return !(escena === 'mesa' ? e.piezas.caja === 'board' || e.piezas['chasis-placa'] : e.piezas['chasis-placa']);
+        return !i.puesto || reubicable(e, i.id);
+      })
       .map((i) => {
+        if (i.id in MODULOS_RAM) {
+          // Los dos módulos son iguales: cualquiera puede ir primero.
+          const enPaso = e.paso === 3;
+          return { ...i, habilitado: enPaso, siguiente: enPaso && !i.puesto && !pasoCompleto(e, 3) };
+        }
+        if (i.puesto) return { ...i, habilitado: true, siguiente: false };
         const usa = delPaso.has(i.id) || TAREAS.some((t) => t.paso === e.paso && !t.hecha(e) && itemDeTarea(t.id) === i.id);
         const siguiente = !!sig && (sig.zonas.includes(i.id) || itemDeTarea(sig.id) === i.id);
         return { ...i, habilitado: usa, siguiente };
@@ -133,6 +145,12 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
   );
+  // La zona de destino es la que está bajo el puntero (las ranuras de memoria son angostas y vecinas: con el área del
+  // arrastre, que es ancha, se elegía la ranura equivocada). Si el puntero no está sobre ninguna, la más tapada.
+  const deteccion: CollisionDetection = (args) => {
+    const bajoPuntero = pointerWithin(args);
+    return bajoPuntero.length > 0 ? bajoPuntero : rectIntersection(args);
+  };
 
   // "Completar automáticamente": una acción cada 300 ms hasta terminar.
   useEffect(() => {
@@ -156,7 +174,8 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
     const fuera = new Set(['disipador', 'palanca', 'chasis-placa', escena === 'mesa' ? 'PLACA_VIDEO' : '']);
     activas = zonasEscena.map((z) => z.id).filter((id) => !fuera.has(id) && !(escena === 'chasis' && id === 'GPU8' && !e.piezas.PCIE_SUP));
   } else {
-    activas = tareasDelPaso(e.paso).filter((t) => !t.hecha(e)).flatMap((t) => t.zonas);
+    // Todas las zonas del paso (también las de tareas hechas), para poder mover una pieza dentro de su paso.
+    activas = tareasDelPaso(e.paso).flatMap((t) => t.zonas);
     if (e.paso === 2 && !e.piezas.socket) activas = activas.filter((id) => id !== 'palanca');
     destacadas = sig ? sig.zonas : [];
   }
@@ -191,7 +210,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
   const completo = pasoCompleto(e, e.paso);
 
   return (
-    <DndContext sensors={sensores} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragCancel={() => setArrastrando(null)}>
+    <DndContext sensors={sensores} collisionDetection={deteccion} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragCancel={() => setArrastrando(null)}>
       <section className="armado">
         {!libre && (
           <ol className="progreso" aria-label="Progreso de los 15 pasos">
@@ -265,7 +284,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
               <div className="acciones" role="group" aria-label="Acciones">
                 {botones.map((b) => (
                   <button key={b} className={`boton${sig && (TAREAS_BOTON[b] ?? [b]).includes(sig.id) ? ' boton-principal' : ''}`}
-                    onClick={() => dispatch({ tipo: 'hacer', id: b })}>
+                    onClick={() => dispatch({ tipo: 'hacer', id: b })} data-accion={b}>
                     {TEXTO_BOTON[b] ?? b}
                   </button>
                 ))}
@@ -281,10 +300,10 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
             <div className="navegacion">
               {!libre && (
                 <>
-                  <button className="boton" onClick={() => dispatch({ tipo: 'anterior' })} disabled={e.paso === 1}>
+                  <button className="boton" onClick={() => dispatch({ tipo: 'anterior' })} disabled={e.paso === 1} data-nav="anterior">
                     ← Paso anterior
                   </button>
-                  <button className={`boton${completo ? ' boton-principal' : ''}`} onClick={() => dispatch({ tipo: 'siguiente' })}
+                  <button className={`boton${completo ? ' boton-principal' : ''}`} data-nav="siguiente" onClick={() => dispatch({ tipo: 'siguiente' })}
                     disabled={e.paso === PASOS.length}>
                     Paso siguiente →
                   </button>
@@ -329,7 +348,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
           </aside>
         </div>
       </section>
-      <DragOverlay>
+      <DragOverlay dropAnimation={null}>
         {arrastrando ? <div className="arrastre">{items.find((i) => i.id === arrastrando)?.texto ?? arrastrando}</div> : null}
       </DragOverlay>
     </DndContext>

@@ -30,6 +30,7 @@ function Item({ item, elegido, onElegir }: { item: ItemInventario; elegido: bool
         {...attributes}
         aria-pressed={elegido}
         aria-roledescription="pieza arrastrable"
+        data-pieza={item.id}
         onClick={() => onElegir(item.id)}
       >
         {item.icono}

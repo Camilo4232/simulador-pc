@@ -24,6 +24,7 @@ function ZonaBoton({ zona, destacada, onZona, hayAlgoElegido }: PropsZona) {
         height: `${(zona.h / ALTO) * 100}%`,
       }}
       onClick={() => onZona(zona.id)}
+      data-zona={zona.id}
       aria-label={`Zona: ${zona.etiqueta}`}
       title={zona.etiqueta}
     >

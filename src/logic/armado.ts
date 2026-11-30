@@ -86,6 +86,8 @@ export interface Tarea {
 }
 
 const enRanura = (e: ArmadoEstado, modulo: string) => RANURAS_RAM.some((r) => e.piezas[r] === modulo);
+/** Cuántos módulos de memoria hay puestos (de cualquier kit). */
+export const modulosPuestos = (e: ArmadoEstado) => Object.keys(MODULOS_RAM).filter((m) => enRanura(e, m)).length;
 const cable = (e: ArmadoEstado, c: string, destino: string) => e.cables[c] === destino;
 
 export const TAREAS: Tarea[] = [
@@ -97,8 +99,9 @@ export const TAREAS: Tarea[] = [
     hecha: (e) => !!e.piezas.socket },
   { id: 'palanca-abajo', paso: 2, texto: 'Bajar la palanca', zonas: ['palanca'], hecha: (e) => !!e.piezas.socket && !e.palancaArriba },
 
-  { id: 'ram-1', paso: 3, texto: 'Primer módulo de memoria (A2)', zonas: ['A2', 'A1', 'B1', 'B2'], hecha: (e) => enRanura(e, 'ram-1') || enRanura(e, 'test-ram-ddr4-1') },
-  { id: 'ram-2', paso: 3, texto: 'Segundo módulo de memoria (B2)', zonas: ['B2', 'A1', 'B1', 'A2'], hecha: (e) => enRanura(e, 'ram-2') || enRanura(e, 'test-ram-ddr4-2') },
+  // Los dos módulos son iguales: cualquiera puede ir primero y en cualquier ranura (fuera de A2/B2, con advertencia).
+  { id: 'ram-1', paso: 3, texto: 'Primer módulo de memoria (el manual indica A2)', zonas: ['A2', 'A1', 'B1', 'B2'], hecha: (e) => modulosPuestos(e) >= 1 },
+  { id: 'ram-2', paso: 3, texto: 'Segundo módulo de memoria (el manual indica B2)', zonas: ['B2', 'A1', 'B1', 'A2'], hecha: (e) => modulosPuestos(e) >= 2 },
 
   { id: 'm2-disipador-fuera', paso: 4, texto: 'Retirar el disipador de la M.2_1', zonas: ['m2-disipador-fuera'], hecha: (e) => !!e.flags['m2-disipador-fuera'] },
   { id: 'm2-plastico', paso: 4, texto: 'Quitar el plástico de la almohadilla térmica', zonas: ['m2-plastico'], hecha: (e) => !!e.flags['m2-plastico'] },
@@ -240,11 +243,25 @@ function fueraDeTurno(e: ArmadoEstado, tareaId: string): string | null {
   return null;
 }
 
+/**
+ * Piezas que se pueden cambiar de lugar dentro de su paso (tienen ranura correcta y ranuras con advertencia): así el
+ * usuario corrige sin reiniciar. La GPU solo hasta atornillarla y el SSD solo hasta fijarlo.
+ */
+export function reubicable(e: ArmadoEstado, fuente: string): boolean {
+  const puesta = Object.values(e.piezas).includes(fuente) || !!e.cables[fuente];
+  if (!puesta) return false;
+  if (fuente in MODULOS_RAM) return e.modo === 'libre' || e.paso === 3;
+  if (fuente === 'ssd') return e.modo === 'libre' || (e.paso === 4 && !e.flags['m2-fijar']);
+  if (fuente === 'gpu') return e.modo === 'libre' || (e.paso === 10 && !e.flags.tornillos);
+  if (fuente === 'cable-monitor') return e.modo === 'libre' || (e.paso === 12 && !e.flags.encendido);
+  return e.modo === 'libre';
+}
+
 /** Tarea a la que corresponde soltar `fuente` en `objetivo` (para el control de turno del modo guiado). */
-function tareaDeSoltar(fuente: string, objetivo: string): string | null {
+function tareaDeSoltar(e: ArmadoEstado, fuente: string, objetivo: string): string | null {
   if (fuente === 'board') return objetivo === 'chasis-placa' ? 'placa-chasis' : 'placa-caja';
   if (fuente === 'cpu' || fuente === 'test-cpu-intel') return 'cpu-socket';
-  if (fuente in MODULOS_RAM) return fuente.endsWith('1') ? 'ram-1' : 'ram-2';
+  if (fuente in MODULOS_RAM) return modulosPuestos(e) === 0 ? 'ram-1' : 'ram-2';
   if (fuente === 'ssd') return 'ssd';
   if (fuente === 'cooler' || fuente === 'test-cooler-alto') return 'cooler';
   if (fuente === 'psu' || fuente === 'test-psu-450') return 'fuente';
@@ -267,8 +284,10 @@ function rol(fuente: string): string {
 }
 
 function soltar(e: ArmadoEstado, fuente: string, objetivo: string): ArmadoEstado {
-  const tarea = tareaDeSoltar(fuente, objetivo);
-  const turno = tarea ? fueraDeTurno(e, tarea) : null;
+  // Mover una pieza ya puesta (corrección dentro de su paso) no pasa por el control de turno.
+  const moviendo = reubicable(e, fuente);
+  const tarea = tareaDeSoltar(e, fuente, objetivo);
+  const turno = tarea && !moviendo ? fueraDeTurno(e, tarea) : null;
   if (turno) return error(e, turno);
   const libre = e.modo === 'libre';
   const lugarDe = (f: string) => (Object.keys(e.piezas) as Lugar[]).find((l) => e.piezas[l] === f);
@@ -310,16 +329,26 @@ function soltar(e: ArmadoEstado, fuente: string, objetivo: string): ArmadoEstado
   // Memoria
   if (r === 'ram' && (RANURAS_RAM as string[]).includes(objetivo)) {
     const ocupada = e.piezas[objetivo as RanuraRam];
-    if (ocupada && ocupada !== fuente) return error(e, `La ranura ${objetivo} ya tiene un módulo.`);
-    const otra = fuente.endsWith('1') ? fuente.slice(0, -1) + '2' : fuente.slice(0, -1) + '1';
-    const otraRanura = lugarDe(otra);
-    let msg: Mensaje | null = prueba(fuente);
-    if (!msg && otraRanura) {
-      const par = [objetivo, otraRanura].sort().join('');
-      msg = par === 'A2B2' ? { tipo: 'exito', texto: 'Módulos en A2 y B2: doble canal.' }
-        : aviso('Con dos módulos, el manual indica las ranuras A2 y B2.');
+    if (ocupada && ocupada !== fuente) {
+      return error(e, `La ranura ${objetivo} ya tiene un módulo. Elige otra ranura (el manual indica A2 y B2).`);
     }
-    return poner(objetivo as RanuraRam, msg ?? { tipo: 'info', texto: `Módulo en ${objetivo}.` });
+    // Ranuras ocupadas después de poner este módulo (si se movía, deja libre la anterior).
+    const antes = lugarDe(fuente);
+    const ocupadas = RANURAS_RAM.filter((x) => x === objetivo || (!!e.piezas[x] && x !== antes));
+    let msg: Mensaje | null = prueba(fuente);
+    if (!msg) {
+      if (ocupadas.length >= 4) msg = aviso('Con cuatro módulos DDR5 la memoria suele bajar de velocidad.');
+      else if (ocupadas.length === 2) {
+        msg = ocupadas.join('') === 'A2B2'
+          ? { tipo: 'exito', texto: 'Módulos en A2 y B2: doble canal, como indica el manual.' }
+          : aviso(`Módulos en ${ocupadas.join(' y ')}: funciona, pero con dos módulos el manual indica las ranuras A2 y B2. Puedes moverlos arrastrándolos otra vez.`);
+      } else {
+        msg = objetivo === 'A2' || objetivo === 'B2'
+          ? { tipo: 'info', texto: `Módulo en ${objetivo}. Falta el otro módulo.` }
+          : aviso(`Módulo en ${objetivo}: entra, pero con dos módulos el manual indica A2 y B2.`);
+      }
+    }
+    return poner(objetivo as RanuraRam, msg);
   }
 
   // SSD
@@ -491,8 +520,8 @@ export function accionesCorrectas(tareaId: string, e: ArmadoEstado): Accion[] {
       return [...Array.from({ length: giros }, () => h('rotar-cpu')), s('cpu', 'socket')];
     }
     case 'palanca-abajo': return [h('palanca')];
-    case 'ram-1': return [s('ram-1', 'A2')];
-    case 'ram-2': return [s('ram-2', 'B2')];
+    case 'ram-1': return [s(enRanura(e, 'ram-1') ? 'ram-2' : 'ram-1', 'A2')];
+    case 'ram-2': return [s(enRanura(e, 'ram-1') ? 'ram-2' : 'ram-1', e.piezas.A2 ? 'B2' : 'A2')];
     case 'ssd': return [s('ssd', 'M2_1')];
     case 'cooler': return [s('cooler', 'disipador')];
     case 'cpu-fan': return [s('cable-cooler-fan', 'CPU_FAN')];
