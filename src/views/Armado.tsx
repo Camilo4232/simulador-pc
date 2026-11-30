@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  DndContext, DragOverlay, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent,
+} from '@dnd-kit/core';
+import { PASOS, CHECKLIST_MONITOR, CHECKLIST_WINDOWS, type Escena as TipoEscena } from '../data/pasos';
+import { componente, type IdComponente, type IdDiseno } from '../data/componentes';
+import {
+  CABLES, MODULOS_RAM, RANURAS_M2, RANURAS_RAM, TAREAS, pasoCompleto, siguienteAccionAutomatica, siguienteTarea,
+  tareasDelPaso, type Accion, type ArmadoEstado,
+} from '../logic/armado';
+import { Inventario, type ItemInventario } from '../components/Inventario';
+import { FichaComponente } from '../components/FichaComponente';
+import { Escena } from '../components/escenas/Escena';
+import { MesaDeTrabajo } from '../components/escenas/MesaDeTrabajo';
+import { Chasis } from '../components/escenas/Chasis';
+import { Escritorio } from '../components/escenas/Escritorio';
+import { Bios } from '../components/escenas/Bios';
+import { Checklist } from '../components/Checklist';
+import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../components/escenas/zonas';
+
+interface Props {
+  e: ArmadoEstado;
+  dispatch: (a: Accion) => void;
+  automatico: boolean;
+  setAutomatico: (v: boolean) => void;
+}
+
+/** Pieza que se explica en el panel de información según el paso. */
+const PIEZA_DEL_PASO: Record<number, IdDiseno> = {
+  1: 'board', 2: 'cpu', 3: 'ram', 4: 'ssd', 5: 'cooler', 6: 'case', 7: 'board', 8: 'psu', 9: 'case', 10: 'gpu',
+  11: 'case', 12: 'monitor', 13: 'ram', 14: 'windows', 15: 'monitor',
+};
+
+/** Acciones de un clic, por escena (en el modo libre se muestran todas las de la escena). */
+const ACCIONES_ESCENA: Record<TipoEscena, string[]> = {
+  mesa: ['palanca', 'rotar-cpu', 'm2-disipador-fuera', 'm2-plastico', 'm2-fijar', 'soportes-plastico', 'soportes-freezer', 'pasta'],
+  chasis: ['paneles', 'separadores', 'tapas', 'tornillos', 'brazo', 'organizar', 'cerrar'],
+  escritorio: ['encender'],
+  encendido: [],
+};
+
+const TEXTO_BOTON: Record<string, string> = {
+  palanca: 'Subir / bajar la palanca', 'rotar-cpu': 'Rotar el procesador 90°', 'm2-disipador-fuera': 'Retirar el disipador de la M.2_1',
+  'm2-plastico': 'Quitar el plástico de la almohadilla', 'm2-fijar': 'Fijar el SSD y poner el disipador', 'soportes-plastico': 'Retirar los soportes de plástico',
+  'soportes-freezer': 'Instalar los soportes del Freezer 36', pasta: 'Aplicar pasta térmica', paneles: 'Retirar los paneles',
+  separadores: 'Verificar los separadores', tapas: 'Retirar las tapas de los slots', tornillos: 'Atornillar la tarjeta',
+  brazo: 'Ajustar el brazo antipandeo', organizar: 'Organizar cables', cerrar: 'Cerrar paneles', encender: 'Botón de encendido',
+};
+
+/** Qué tareas resuelve cada botón (para habilitarlo en el modo guiado). */
+const TAREAS_BOTON: Record<string, string[]> = {
+  palanca: ['palanca-arriba', 'palanca-abajo'], 'rotar-cpu': ['cpu-socket'],
+};
+
+function CpuIcono({ rot }: { rot: number }) {
+  return (
+    <svg viewBox="0 0 40 40" className="item-icono" aria-hidden="true">
+      <g transform={`rotate(${rot} 20 20)`}>
+        <rect x={4} y={4} width={32} height={32} fill="#e6e6e6" stroke="#111" strokeWidth={2} />
+        <path d="M 7 33 l 9 0 l -9 -9 z" fill="#8a6d1f" />
+      </g>
+    </svg>
+  );
+}
+
+/** Piezas y cables de cada escena. */
+function itemsDeEscena(escena: TipoEscena, e: ArmadoEstado): ItemInventario[] {
+  const libre = e.modo === 'libre';
+  const lugarDe = (f: string) => Object.entries(e.piezas).find(([, v]) => v === f)?.[0];
+  const pieza = (id: string, texto?: string): ItemInventario => {
+    const c = componente((MODULOS_RAM[id] ?? id) as IdComponente);
+    return { id, texto: texto ?? c.referencia, detalle: c.componente, prueba: c.prueba, puesto: !!lugarDe(id), habilitado: true };
+  };
+  const cable = (id: string): ItemInventario => ({ id, texto: CABLES[id]?.texto ?? id, detalle: 'Cable', puesto: !!e.cables[id], habilitado: true });
+  let items: ItemInventario[] = [];
+  if (escena === 'mesa') {
+    items = [
+      pieza('board'),
+      { ...pieza('cpu'), icono: <CpuIcono rot={e.cpuRotacion} />, detalle: `Procesador · ${e.cpuRotacion === 0 ? 'triángulo alineado' : `girado ${e.cpuRotacion}°`}` },
+      pieza('ram-1', 'Módulo de memoria 1 (16 GB DDR5)'),
+      pieza('ram-2', 'Módulo de memoria 2 (16 GB DDR5)'),
+      pieza('ssd'), pieza('cooler'), cable('cable-cooler-fan'),
+    ];
+    if (libre) {
+      items = items.filter((i) => i.id !== 'board');
+      items.push({ ...pieza('test-cpu-intel'), icono: <CpuIcono rot={e.cpuRotacion} /> }, pieza('test-ram-ddr4-1', 'Módulo DDR4 de prueba 1'),
+        pieza('test-ram-ddr4-2', 'Módulo DDR4 de prueba 2'), pieza('test-cooler-alto'));
+    }
+  } else if (escena === 'chasis') {
+    items = [
+      { ...pieza('board', 'Placa armada (con CPU, RAM, SSD y disipador)') },
+      pieza('psu'), pieza('gpu'), cable('cable-24'), cable('cable-eps'), cable('cable-power'), cable('cable-usb3'),
+      cable('cable-usbc'), cable('cable-audio'), cable('cable-fans'), cable('cable-pcie8'),
+    ];
+    if (libre) {
+      items = items.filter((i) => i.id !== 'board');
+      items.push(pieza('test-psu-450'));
+    }
+  } else if (escena === 'escritorio') {
+    items = [cable('cable-monitor'), cable('tablet'), cable('combo'), cable('cable-torre')];
+  }
+  if (!libre) {
+    // Guiado: se ocultan las ya puestas; se habilita solo lo del paso actual y se resalta lo siguiente.
+    const sig = siguienteTarea(e);
+    const delPaso = new Set(tareasDelPaso(e.paso).filter((t) => !t.hecha(e)).flatMap((t) => t.zonas));
+    items = items
+      .filter((i) => !(i.id === 'board' ? (escena === 'mesa' ? e.piezas.caja === 'board' || e.piezas['chasis-placa'] : e.piezas['chasis-placa']) : i.puesto))
+      .map((i) => {
+        const usa = delPaso.has(i.id) || TAREAS.some((t) => t.paso === e.paso && !t.hecha(e) && itemDeTarea(t.id) === i.id);
+        const siguiente = !!sig && (sig.zonas.includes(i.id) || itemDeTarea(sig.id) === i.id);
+        return { ...i, habilitado: usa, siguiente };
+      });
+  }
+  return items;
+}
+
+/** La pieza del inventario que pide cada tarea de soltar. */
+function itemDeTarea(tarea: string): string | null {
+  const mapa: Record<string, string> = {
+    'placa-caja': 'board', 'cpu-socket': 'cpu', 'ram-1': 'ram-1', 'ram-2': 'ram-2', ssd: 'ssd', cooler: 'cooler',
+    'placa-chasis': 'board', fuente: 'psu', gpu: 'gpu', 'cpu-fan': 'cable-cooler-fan', monitor: 'cable-monitor', ups: 'cable-torre',
+  };
+  return mapa[tarea] ?? (CABLES[tarea] ? tarea : null);
+}
+
+export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
+  const libre = e.modo === 'libre';
+  const [escenaLibre, setEscenaLibre] = useState<TipoEscena>('mesa');
+  const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const paso = PASOS[e.paso - 1] ?? PASOS[0]!;
+  const escena: TipoEscena = libre ? escenaLibre : paso.escena;
+  const sensores = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
+  );
+
+  // "Completar automáticamente": una acción cada 300 ms hasta terminar.
+  useEffect(() => {
+    if (!automatico) return;
+    const a = siguienteAccionAutomatica(e);
+    if (!a) {
+      setAutomatico(false);
+      return;
+    }
+    const t = setTimeout(() => dispatch(a), 300);
+    return () => clearTimeout(t);
+  }, [automatico, e, dispatch, setAutomatico]);
+
+  const items = useMemo(() => itemsDeEscena(escena, e), [escena, e]);
+
+  const zonasEscena = escena === 'mesa' ? (e.piezas.caja === 'board' ? MESA : MESA_INICIO) : escena === 'chasis' ? CHASIS : escena === 'escritorio' ? ESCRITORIO : [];
+  const sig = siguienteTarea(e);
+  let activas: string[];
+  let destacadas: string[] = [];
+  if (libre) {
+    const fuera = new Set(['disipador', 'palanca', 'chasis-placa', escena === 'mesa' ? 'PLACA_VIDEO' : '']);
+    activas = zonasEscena.map((z) => z.id).filter((id) => !fuera.has(id) && !(escena === 'chasis' && id === 'GPU8' && !e.piezas.PCIE_SUP));
+  } else {
+    activas = tareasDelPaso(e.paso).filter((t) => !t.hecha(e)).flatMap((t) => t.zonas);
+    if (e.paso === 2 && !e.piezas.socket) activas = activas.filter((id) => id !== 'palanca');
+    destacadas = sig ? sig.zonas : [];
+  }
+
+  const botones = libre
+    ? ACCIONES_ESCENA[escena]
+    : ACCIONES_ESCENA[escena].filter((b) => {
+      const ts = TAREAS_BOTON[b] ?? [b];
+      return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
+    });
+
+  const alSoltar = (ev: DragEndEvent) => {
+    setArrastrando(null);
+    if (ev.over) dispatch({ tipo: 'soltar', fuente: String(ev.active.id), objetivo: String(ev.over.id) });
+  };
+  const alEmpezar = (ev: DragStartEvent) => setArrastrando(String(ev.active.id));
+
+  const elegido = e.seleccion;
+  const fichaId = (() => {
+    if (elegido) {
+      const id = MODULOS_RAM[elegido] ?? elegido;
+      try {
+        return componente(id as IdComponente).id;
+      } catch {
+        return PIEZA_DEL_PASO[e.paso] ?? 'board';
+      }
+    }
+    return PIEZA_DEL_PASO[e.paso] ?? 'board';
+  })();
+
+  const maxPaso = libre ? PASOS.length : (PASOS.find((p) => !pasoCompleto(e, p.numero))?.numero ?? PASOS.length);
+  const completo = pasoCompleto(e, e.paso);
+
+  return (
+    <DndContext sensors={sensores} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragCancel={() => setArrastrando(null)}>
+      <section className="armado">
+        {!libre && (
+          <ol className="progreso" aria-label="Progreso de los 15 pasos">
+            {PASOS.map((p) => {
+              const hecho = pasoCompleto(e, p.numero);
+              return (
+                <li key={p.numero}>
+                  <button
+                    className={`progreso-paso${hecho ? ' hecho' : ''}${p.numero === e.paso ? ' actual' : ''}`}
+                    onClick={() => dispatch({ tipo: 'irPaso', paso: p.numero })}
+                    disabled={p.numero > maxPaso}
+                    aria-current={p.numero === e.paso ? 'step' : undefined}
+                    title={p.titulo}
+                  >
+                    {hecho ? '✓' : p.numero}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {libre && (
+          <div className="escenas-libre" role="group" aria-label="Escena">
+            {(['mesa', 'chasis', 'escritorio', 'encendido'] as TipoEscena[]).map((s) => (
+              <button key={s} className={`pestana${escena === s ? ' activa' : ''}`} onClick={() => setEscenaLibre(s)}>
+                {{ mesa: 'Mesa de trabajo', chasis: 'Chasis', escritorio: 'Escritorio', encendido: 'Encendido' }[s]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="armado-cuerpo">
+          <Inventario items={items} elegido={elegido} onElegir={(id) => dispatch({ tipo: 'seleccionar', fuente: id })} />
+
+          <div className="armado-centro">
+            <h2 className="armado-titulo">
+              {libre ? 'Modo libre' : `Paso ${paso.numero} de 15 · ${paso.titulo}`}
+            </h2>
+            {escena === 'mesa' && (
+              <Escena titulo="Mesa de trabajo" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
+                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
+                <MesaDeTrabajo e={e} />
+              </Escena>
+            )}
+            {escena === 'chasis' && (
+              <Escena titulo="Chasis (vista lateral)" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
+                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
+                <Chasis e={e} libre={libre} />
+              </Escena>
+            )}
+            {escena === 'escritorio' && (
+              <Escena titulo="Escritorio" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
+                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
+                <Escritorio e={e} />
+              </Escena>
+            )}
+            {escena === 'encendido' && (e.paso <= 13 || libre) && <Bios e={e} dispatch={dispatch} rapido={automatico} />}
+            {escena === 'encendido' && !libre && e.paso === 14 && (
+              <Checklist titulo="Instalar Windows y controladores" items={CHECKLIST_WINDOWS} hechos={e.checks}
+                onCambiar={(item) => dispatch({ tipo: 'check', item })} />
+            )}
+            {escena === 'encendido' && !libre && e.paso === 15 && (
+              <Checklist titulo="Configurar el monitor y probar" items={CHECKLIST_MONITOR} hechos={e.checks}
+                onCambiar={(item) => dispatch({ tipo: 'check', item })}
+                nota="Las pruebas se hacen en el equipo real: el simulador no muestra temperaturas ni puntajes." />
+            )}
+
+            {botones.length > 0 && (
+              <div className="acciones" role="group" aria-label="Acciones">
+                {botones.map((b) => (
+                  <button key={b} className={`boton${sig && (TAREAS_BOTON[b] ?? [b]).includes(sig.id) ? ' boton-principal' : ''}`}
+                    onClick={() => dispatch({ tipo: 'hacer', id: b })}>
+                    {TEXTO_BOTON[b] ?? b}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {e.mensaje && (
+              <p className={`mensaje mensaje-${e.mensaje.tipo}`} role="status" aria-live="polite">
+                {e.mensaje.texto}
+              </p>
+            )}
+
+            <div className="navegacion">
+              {!libre && (
+                <>
+                  <button className="boton" onClick={() => dispatch({ tipo: 'anterior' })} disabled={e.paso === 1}>
+                    ← Paso anterior
+                  </button>
+                  <button className={`boton${completo ? ' boton-principal' : ''}`} onClick={() => dispatch({ tipo: 'siguiente' })}
+                    disabled={e.paso === PASOS.length}>
+                    Paso siguiente →
+                  </button>
+                </>
+              )}
+              <button className="boton" onClick={() => { setAutomatico(false); dispatch({ tipo: 'reiniciar' }); }}>
+                Reiniciar armado
+              </button>
+              {!libre && (
+                <button className="boton" onClick={() => setAutomatico(!automatico)}>
+                  {automatico ? 'Detener' : 'Completar automáticamente'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <aside className="panel-info" aria-label="Información">
+            {!libre && (
+              <div className="info-paso">
+                <h3>{paso.titulo}</h3>
+                <p><strong>Qué hacer:</strong> {paso.instruccion}</p>
+                <p><strong>Por qué:</strong> {paso.explicacion}</p>
+                {paso.errorComun && <p className="error-comun"><strong>Error común:</strong> {paso.errorComun}</p>}
+                <ul className="tareas">
+                  {tareasDelPaso(e.paso).map((t) => (
+                    <li key={t.id} className={t.hecha(e) ? 'tarea-hecha' : sig?.id === t.id ? 'tarea-siguiente' : undefined}>
+                      <span aria-hidden="true">{t.hecha(e) ? '✓' : sig?.id === t.id ? '→' : '·'}</span> {t.texto}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {libre && (
+              <div className="info-paso">
+                <p>Arma en cualquier orden y prueba las piezas de prueba. La pestaña Compatibilidad muestra el estado de las 10 reglas en vivo.</p>
+                <p className="nota">Ranuras de memoria ocupadas: {RANURAS_RAM.filter((r) => e.piezas[r]).join(', ') || 'ninguna'} · SSD: {RANURAS_M2.find((r) => e.piezas[r])?.replace('M2_', 'M.2_') ?? 'sin instalar'}</p>
+              </div>
+            )}
+            <div className="secundario">
+              <FichaComponente c={componente(fichaId as IdComponente)} />
+            </div>
+          </aside>
+        </div>
+      </section>
+      <DragOverlay>
+        {arrastrando ? <div className="arrastre">{items.find((i) => i.id === arrastrando)?.texto ?? arrastrando}</div> : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}

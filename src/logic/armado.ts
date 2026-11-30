@@ -196,7 +196,8 @@ export function montajeDe(e: ArmadoEstado): Montaje {
 
 export function estadoInicial(modo: Modo): ArmadoEstado {
   return {
-    modo, paso: 1, piezas: {}, cables: {}, flags: {}, palancaArriba: false,
+    // En el modo libre la placa ya está sobre su caja (se arma en cualquier orden).
+    modo, paso: 1, piezas: modo === 'libre' ? { caja: 'board' } : {}, cables: {}, flags: {}, palancaArriba: false,
     // El procesador llega girado: hay que rotarlo una vez para alinear el triángulo dorado.
     cpuRotacion: 270, seleccion: null, mensaje: null, checks: [],
   };
@@ -438,7 +439,7 @@ export function puedeEncender(e: ArmadoEstado): { ok: boolean; motivo?: string; 
 function encender(e: ArmadoEstado): ArmadoEstado {
   const p = puedeEncender(e);
   if (!p.ok) return error(e, p.motivo ?? 'No se puede encender todavía.');
-  return con(e, { flags: { ...e.flags, encendido: true }, seleccion: null,
+  return con(e, { flags: { ...e.flags, encendido: true }, seleccion: null, paso: e.modo === 'guiado' ? 13 : e.paso,
     mensaje: p.aviso ? { tipo: 'advertencia', texto: `Advertencia antes de continuar: ${p.aviso}` }
       : { tipo: 'exito', texto: 'Encendiendo. El primer arranque con DDR5 puede tardar unos minutos por el entrenamiento de memoria: no se debe apagar.' } });
 }

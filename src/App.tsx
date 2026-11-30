@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { Inicio } from './views/Inicio';
+import { Armado } from './views/Armado';
 import { Componentes } from './views/Componentes';
 import { Compatibilidad } from './views/Compatibilidad';
 import { Consumo } from './views/Consumo';
 import { Presupuesto } from './views/Presupuesto';
-import type { Montaje } from './logic/compatibilidad';
+import { Encendido } from './views/Encendido';
 import type { IdComponente } from './data/componentes';
+import { estadoInicial, montajeDe, reducir, siguienteAccionAutomatica, type ArmadoEstado, type Modo } from './logic/armado';
 
-export type Modo = 'guiado' | 'libre';
+export type { Modo };
 export type Vista = 'inicio' | 'armado' | 'componentes' | 'compatibilidad' | 'consumo' | 'presupuesto' | 'encendido';
 
 export const VISTAS: { id: Vista; texto: string }[] = [
@@ -28,21 +30,37 @@ function leerPresentacion(): boolean {
   }
 }
 
-/** Pestaña y modo iniciales desde la dirección: index.html#presupuesto o #compatibilidad-libre. */
-function leerDireccion(): { vista: Vista; modo: Modo } {
+/**
+ * Pestaña, modo y paso iniciales desde la dirección (útil para preparar la sustentación):
+ * index.html#presupuesto, #compatibilidad-libre, #armado-guiado-8 (armado ya hecho hasta el paso 8).
+ */
+function leerDireccion(): { vista: Vista; modo: Modo; paso: number } {
   const h = window.location.hash.replace('#', '');
-  const [v, m] = h.split('-');
+  const [v, m, p] = h.split('-');
   const vista = VISTAS.find((x) => x.id === v)?.id ?? 'inicio';
-  return { vista, modo: m === 'libre' ? 'libre' : 'guiado' };
+  return { vista, modo: m === 'libre' ? 'libre' : 'guiado', paso: Number(p) || 1 };
+}
+
+function inicial(): ArmadoEstado {
+  const d = leerDireccion();
+  let e = estadoInicial(d.modo);
+  for (let i = 0; i < 500 && e.paso < d.paso; i++) {
+    const a = siguienteAccionAutomatica(e);
+    if (!a) break;
+    e = reducir(e, a);
+  }
+  return { ...e, mensaje: null };
 }
 
 export default function App() {
   const [vista, setVista] = useState<Vista>(() => leerDireccion().vista);
-  const [modo, setModo] = useState<Modo>(() => leerDireccion().modo);
+  const [armado, dispatch] = useReducer(reducir, undefined, inicial);
   const [presentacion, setPresentacion] = useState(leerPresentacion);
   const [mejoraGpu, setMejoraGpu] = useState(false);
   const [fuenteConsumo, setFuenteConsumo] = useState<IdComponente>('psu');
-  const [montaje] = useState<Montaje>({});
+  const [automatico, setAutomatico] = useState(false);
+  const modo = armado.modo;
+  const montaje = montajeDe(armado);
 
   const cambiarPresentacion = useCallback(() => {
     setPresentacion((p) => {
@@ -55,29 +73,40 @@ export default function App() {
     });
   }, []);
 
-  // Teclado global: P = modo presentación; ← → cambian de pestaña (en Armado mueven los pasos, fase 3).
+  // Teclado global: P = modo presentación; Esc cancela la selección; ← → mueven los pasos en Armado y las
+  // pestañas en el resto (sirve con un presentador inalámbrico).
   useEffect(() => {
-    const alPulsar = (e: KeyboardEvent) => {
-      const destino = e.target as HTMLElement | null;
+    const alPulsar = (ev: KeyboardEvent) => {
+      const destino = ev.target as HTMLElement | null;
       if (destino && ['INPUT', 'SELECT', 'TEXTAREA'].includes(destino.tagName)) return;
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === 'p' || e.key === 'P') {
-        cambiarPresentacion();
-        e.preventDefault();
-      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && vista !== 'armado') {
-        const i = VISTAS.findIndex((v) => v.id === vista);
-        const j = Math.max(0, Math.min(VISTAS.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
-        const v = VISTAS[j];
-        if (v) setVista(v.id);
-        e.preventDefault();
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      if (ev.key === 'Escape') {
+        dispatch({ tipo: 'cancelar' });
+        return;
       }
+      if (ev.key === 'p' || ev.key === 'P') {
+        cambiarPresentacion();
+        ev.preventDefault();
+        return;
+      }
+      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      const adelante = ev.key === 'ArrowRight';
+      if (vista === 'armado' && modo === 'guiado') {
+        dispatch({ tipo: adelante ? 'siguiente' : 'anterior' });
+      } else {
+        const i = VISTAS.findIndex((v) => v.id === vista);
+        const v = VISTAS[Math.max(0, Math.min(VISTAS.length - 1, i + (adelante ? 1 : -1)))];
+        if (v) setVista(v.id);
+      }
+      ev.preventDefault();
     };
     window.addEventListener('keydown', alPulsar);
     return () => window.removeEventListener('keydown', alPulsar);
-  }, [vista, cambiarPresentacion]);
+  }, [vista, modo, cambiarPresentacion]);
 
   const empezar = (m: Modo) => {
-    setModo(m);
+    setAutomatico(false);
+    dispatch({ tipo: 'reiniciar', modo: m });
     setVista('armado');
   };
 
@@ -105,20 +134,20 @@ export default function App() {
       </header>
       <main className="contenido">
         {vista === 'inicio' && <Inicio empezar={empezar} />}
-        {vista === 'armado' && <p className="nota">El simulador de armado llega en la fase 3.</p>}
+        {vista === 'armado' && <Armado e={armado} dispatch={dispatch} automatico={automatico} setAutomatico={setAutomatico} />}
         {vista === 'componentes' && <Componentes mostrarPruebas={modo === 'libre'} />}
         {vista === 'compatibilidad' && <Compatibilidad montaje={montaje} libre={modo === 'libre'} />}
         {vista === 'consumo' && (
           <Consumo
             mejoraGpu={mejoraGpu}
             setMejoraGpu={setMejoraGpu}
-            fuente={fuenteConsumo}
+            fuente={montaje.psu === 'test-psu-450' ? 'test-psu-450' : fuenteConsumo}
             libre={modo === 'libre'}
             setFuente={setFuenteConsumo}
           />
         )}
         {vista === 'presupuesto' && <Presupuesto />}
-        {vista === 'encendido' && <p className="nota">El encendido llega en la fase 4.</p>}
+        {vista === 'encendido' && <Encendido e={armado} dispatch={dispatch} irAlArmado={() => setVista('armado')} />}
       </main>
     </div>
   );
