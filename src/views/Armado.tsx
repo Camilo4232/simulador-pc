@@ -223,8 +223,10 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
           </div>
         )}
 
-        <div className="armado-cuerpo">
-          <Inventario items={items} elegido={elegido} onElegir={(id) => dispatch({ tipo: 'seleccionar', fuente: id })} />
+        <div className={`armado-cuerpo${escena === 'encendido' ? ' sin-inventario' : ''}`}>
+          {escena !== 'encendido' && (
+            <Inventario items={items} elegido={elegido} onElegir={(id) => dispatch({ tipo: 'seleccionar', fuente: id })} />
+          )}
 
           <div className="armado-centro">
             <h2 className="armado-titulo">

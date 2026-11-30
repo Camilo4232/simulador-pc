@@ -841,3 +841,11 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+.armado-cuerpo.sin-inventario {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+}
+
+.presentacion .armado-cuerpo.sin-inventario {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+}
