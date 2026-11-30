@@ -1,0 +1,134 @@
+// Pruebas del simulador de armado (sección 6) y de "Completar automáticamente".
+import { describe, expect, it } from 'vitest';
+import {
+  estadoInicial, reducir, siguienteAccionAutomatica, pasoCompleto, pasosCompletos, montajeDe, TAREAS,
+  type Accion, type ArmadoEstado,
+} from '../logic/armado';
+import { evaluar } from '../logic/compatibilidad';
+
+function aplicar(e: ArmadoEstado, ...acciones: Accion[]): ArmadoEstado {
+  return acciones.reduce(reducir, e);
+}
+
+/** Avanza en modo guiado con "Completar automáticamente" hasta terminar (o hasta un tope de acciones). */
+function completar(e: ArmadoEstado, tope = 500): ArmadoEstado {
+  let x = e;
+  for (let i = 0; i < tope; i++) {
+    const a = siguienteAccionAutomatica(x);
+    if (!a) return x;
+    x = reducir(x, a);
+  }
+  throw new Error('No terminó');
+}
+
+describe('Armado guiado', () => {
+  it('Completar automáticamente termina los 15 pasos y el montaje cumple las 10 reglas', () => {
+    const e = completar(estadoInicial('guiado'));
+    expect(pasosCompletos(e)).toBe(15);
+    expect(TAREAS.every((t) => t.hecha(e))).toBe(true);
+    expect(evaluar(montajeDe(e)).every((r) => r.estado === 'cumple')).toBe(true);
+    expect(e.flags.expo).toBe(true);
+  });
+
+  it('paso 1: la placa sobre la bolsa antiestática es un error', () => {
+    const e = aplicar(estadoInicial('guiado'), { tipo: 'soltar', fuente: 'board', objetivo: 'bolsa' });
+    expect(e.mensaje?.tipo).toBe('error');
+    expect(pasoCompleto(e, 1)).toBe(false);
+  });
+
+  it('paso 2: sin levantar la palanca o sin alinear el triángulo no se puede soltar la CPU', () => {
+    let e = aplicar(estadoInicial('guiado'), { tipo: 'soltar', fuente: 'board', objetivo: 'caja' }, { tipo: 'siguiente' });
+    e = reducir(e, { tipo: 'soltar', fuente: 'cpu', objetivo: 'socket' });
+    expect(e.mensaje?.tipo).toBe('error');
+    e = reducir(e, { tipo: 'hacer', id: 'palanca' });
+    e = reducir(e, { tipo: 'soltar', fuente: 'cpu', objetivo: 'socket' });
+    expect(e.mensaje?.texto).toContain('triángulo');
+    expect(e.piezas.socket).toBeUndefined();
+    e = aplicar(e, { tipo: 'hacer', id: 'rotar-cpu' }, { tipo: 'soltar', fuente: 'cpu', objetivo: 'socket' }, { tipo: 'hacer', id: 'palanca' });
+    expect(pasoCompleto(e, 2)).toBe(true);
+  });
+
+  it('no deja avanzar si el paso no está completo', () => {
+    const e = reducir(estadoInicial('guiado'), { tipo: 'siguiente' });
+    expect(e.paso).toBe(1);
+  });
+
+  it('interacción alternativa: clic en la pieza y clic en la zona', () => {
+    const e = aplicar(estadoInicial('guiado'), { tipo: 'seleccionar', fuente: 'board' }, { tipo: 'zona', objetivo: 'caja' });
+    expect(e.piezas.caja).toBe('board');
+    expect(e.seleccion).toBeNull();
+  });
+
+  it('Esc (cancelar) quita la selección', () => {
+    const e = aplicar(estadoInicial('guiado'), { tipo: 'seleccionar', fuente: 'board' }, { tipo: 'cancelar' });
+    expect(e.seleccion).toBeNull();
+  });
+});
+
+/** Lleva el armado guiado hasta el comienzo de un paso. */
+function hastaPaso(n: number): ArmadoEstado {
+  let e = estadoInicial('guiado');
+  while (e.paso < n) {
+    const a = siguienteAccionAutomatica(e);
+    if (!a) break;
+    e = reducir(e, a);
+  }
+  return e;
+}
+
+describe('Advertencias y errores del armado', () => {
+  it('RAM en A1/B1 da advertencia y el paso se completa', () => {
+    const e = aplicar(hastaPaso(3), { tipo: 'soltar', fuente: 'ram-1', objetivo: 'A1' }, { tipo: 'soltar', fuente: 'ram-2', objetivo: 'B1' });
+    expect(e.mensaje?.tipo).toBe('advertencia');
+    expect(pasoCompleto(e, 3)).toBe(true);
+    expect(evaluar(montajeDe(e)).find((r) => r.id === 2)?.estado).toBe('advertencia');
+  });
+
+  it('SSD en M.2_2 da advertencia', () => {
+    const e = aplicar(hastaPaso(4), { tipo: 'hacer', id: 'm2-disipador-fuera' }, { tipo: 'hacer', id: 'm2-plastico' },
+      { tipo: 'soltar', fuente: 'ssd', objetivo: 'M2_2' });
+    expect(e.mensaje?.tipo).toBe('advertencia');
+  });
+
+  it('el ventilador del disipador en CHA_FAN es un error y el paso no se completa', () => {
+    let e = hastaPaso(5);
+    e = aplicar(e, { tipo: 'hacer', id: 'soportes-plastico' }, { tipo: 'hacer', id: 'soportes-freezer' }, { tipo: 'hacer', id: 'pasta' },
+      { tipo: 'soltar', fuente: 'cooler', objetivo: 'disipador' }, { tipo: 'soltar', fuente: 'cable-cooler-fan', objetivo: 'CHA_FAN' });
+    expect(e.mensaje?.texto).toContain('CPU_FAN');
+    expect(pasoCompleto(e, 5)).toBe(false);
+  });
+
+  it('GPU en la ranura inferior da advertencia; sin el cable de 8 pines el paso 10 no se completa', () => {
+    const e = aplicar(hastaPaso(10), { tipo: 'hacer', id: 'tapas' }, { tipo: 'soltar', fuente: 'gpu', objetivo: 'PCIE_INF' },
+      { tipo: 'hacer', id: 'tornillos' });
+    expect(evaluar(montajeDe(e)).find((r) => r.id === 4)?.estado).toBe('advertencia');
+    expect(pasoCompleto(e, 10)).toBe(false);
+  });
+
+  it('monitor a la placa: advertencia de la regla 10 al encender', () => {
+    let e = hastaPaso(12);
+    e = aplicar(e, { tipo: 'soltar', fuente: 'cable-monitor', objetivo: 'PLACA_VIDEO' }, { tipo: 'soltar', fuente: 'tablet', objetivo: 'USB_TORRE' },
+      { tipo: 'soltar', fuente: 'combo', objetivo: 'USB_TORRE' }, { tipo: 'soltar', fuente: 'cable-torre', objetivo: 'UPS' },
+      { tipo: 'hacer', id: 'encender' });
+    expect(e.flags.encendido).toBe(true);
+    expect(e.mensaje?.tipo).toBe('advertencia');
+    expect(e.mensaje?.texto).toContain('gráficos integrados');
+  });
+});
+
+describe('Modo libre', () => {
+  it('la CPU de prueba se instala y la regla 1 queda incompatible; no deja encender', () => {
+    let e = aplicar(estadoInicial('libre'), { tipo: 'hacer', id: 'palanca' }, { tipo: 'soltar', fuente: 'test-cpu-intel', objetivo: 'socket' });
+    expect(e.piezas.socket).toBe('test-cpu-intel');
+    expect(evaluar(montajeDe(e)).find((r) => r.id === 1)?.estado).toBe('incompatible');
+    e = reducir(e, { tipo: 'hacer', id: 'encender' });
+    expect(e.flags.encendido).toBeUndefined();
+    expect(e.mensaje?.tipo).toBe('error');
+  });
+
+  it('la fuente de prueba de 450 W deja la regla 9 incompatible', () => {
+    const e = aplicar(estadoInicial('libre'), { tipo: 'soltar', fuente: 'test-psu-450', objetivo: 'chasis-fuente' },
+      { tipo: 'soltar', fuente: 'gpu', objetivo: 'PCIE_SUP' });
+    expect(evaluar(montajeDe(e)).find((r) => r.id === 9)?.estado).toBe('incompatible');
+  });
+});
