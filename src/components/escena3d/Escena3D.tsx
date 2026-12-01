@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useDroppable } from '@dnd-kit/core';
 import type { ArmadoEstado } from '../../logic/armado';
 import type { Escena3DId, Mundo } from './mundo';
@@ -21,17 +22,20 @@ interface Props {
   control: React.MutableRefObject<ControlEscena3D | null>;
   /** Si el navegador no tiene WebGL, se vuelve al dibujo 2D. */
   onSinWebGL: () => void;
+  /** Lo que se ve dentro de la pantalla del monitor 3D (la BIOS), como HTML con sus botones. */
+  pantalla?: ReactNode;
 }
 
 /** Id del área que recibe lo que se arrastra desde el inventario hacia la vista 3D. */
 export const ID_ESCENA_3D = 'escena-3d';
 
-export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZona, control, onSinWebGL }: Props) {
+export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZona, control, onSinWebGL, pantalla }: Props) {
   const lienzo = useRef<HTMLDivElement>(null);
   const capa = useRef<HTMLDivElement>(null);
   const mundo = useRef<Mundo | null>(null);
   const alZona = useRef(onZona);
   const [listo, setListo] = useState(false);
+  const [pantallaDom, setPantallaDom] = useState<HTMLDivElement | null>(null);
   const { setNodeRef } = useDroppable({ id: ID_ESCENA_3D });
   alZona.current = onZona;
 
@@ -57,6 +61,7 @@ export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZon
         };
         // Para las pruebas en navegador (pruebas-navegador/recorrido.mjs --3d): dónde queda cada zona en pantalla
         (window as unknown as { __escena3d?: ControlEscena3D | null }).__escena3d = control.current;
+        setPantallaDom(creado.pantallaDom);
         setListo(true);
       })
       .catch(() => onSinWebGL());
@@ -80,6 +85,7 @@ export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZon
       <div className="escena-3d-etiquetas" ref={capa} aria-hidden="true" />
       {!listo && <p className="escena-3d-cargando">Cargando la vista 3D…</p>}
       <p className="escena-3d-ayuda">Arrastra para girar · rueda para acercar · clic en la zona verde</p>
+      {pantallaDom && pantalla ? createPortal(pantalla, pantallaDom) : null}
     </div>
   );
 }

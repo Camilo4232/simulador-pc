@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
-  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GPU, GROSOR_PCB, M2, PALANCA, PCIE, PLACA_CM, PLACA_EN_CHASIS,
-  RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE,
+  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GPU, GROSOR_PCB, M2, MONITOR, PALANCA, PCIE, PLACA_CM,
+  PLACA_EN_CHASIS, PUERTOS_TRASEROS, RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE, UPS3D,
 } from './medidas';
 import {
   texturaCaja, texturaEtiqueta, texturaGrabado, texturaMalla, texturaPcb, texturaPines, texturaRotulo, texturaTapete,
@@ -398,7 +398,9 @@ export function crearModuloRam(m: Materiales, ddr4: boolean): THREE.Group {
     g.add(en(bloque(0.58, 0.18, largo * 0.98, m.metal, 0.05), 0, 2.3, 0));
     // Barra de luz difusa (apagada: la placa no tiene energía en la mesa)
     const luz = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: 0.35, transparent: true, opacity: 0.85 });
-    g.add(en(bloque(0.36, 0.32, largo * 0.95, luz, 0.1), 0, 3.8, 0));
+    const barra = en(bloque(0.36, 0.32, largo * 0.95, luz, 0.1), 0, 3.8, 0);
+    barra.name = 'luz';
+    g.add(barra);
   }
   return g;
 }
@@ -522,7 +524,7 @@ export function crearChasis(m: Materiales): ChasisModelo {
   g.add(en(bloque(L, 0.5, W, chapa, 0.1), 0, 0, 0));
   g.add(en(bloque(L, 0.5, W, malla, 0.1), 0, H - 0.5, 0));
   g.add(en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0));
-  g.add(en(bloque(0.4, H, W, chapa, 0.05), -L / 2 + 0.2, 0, 0));
+  g.add(panelTrasero(chapa, m));
   g.add(en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15));
   g.add(en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2));
   // Columnas del lado abierto
@@ -586,8 +588,72 @@ export function crearChasis(m: Materiales): ChasisModelo {
   vidrio.add(marcoVidrio);
   g.add(vidrio);
 
+  // Botón de encendido arriba, al frente, con su luz
+  const boton = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.35, 24), m.metal);
+  boton.position.set(L / 2 - 4, H + 0.17, 5);
+  g.add(boton);
+  const led = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 12), new THREE.MeshStandardMaterial({ color: 0x1b2a1f, emissive: 0x000000 }));
+  led.position.set(L / 2 - 4, H + 0.2, 7);
+  led.name = 'led-encendido';
+  g.add(led);
+
   for (const o of g.children) o.receiveShadow = true;
   return { grupo: g, vidrio, separadores, tapas, ventiladores };
+}
+
+/** Panel trasero con sus aberturas (puertos de la placa, slots de expansión y fuente) y el panel de puertos. */
+function panelTrasero(chapa: THREE.Material, m: Materiales): THREE.Group {
+  const { largo: L, alto: H, ancho: W } = CHASIS3D;
+  const g = new THREE.Group();
+  // La forma se dibuja en (−z, y) y se extruye 0,4 cm; al girarla queda en el plano yz del panel trasero
+  const s = new THREE.Shape();
+  s.moveTo(-W / 2, 0);
+  s.lineTo(W / 2, 0);
+  s.lineTo(W / 2, H);
+  s.lineTo(-W / 2, H);
+  s.closePath();
+  const hueco = (z0: number, z1: number, y0: number, y1: number) => {
+    const h = new THREE.Path();
+    h.moveTo(-z1, y0);
+    h.lineTo(-z1, y1);
+    h.lineTo(-z0, y1);
+    h.lineTo(-z0, y0);
+    h.closePath();
+    s.holes.push(h);
+  };
+  const P = PUERTOS_TRASEROS;
+  hueco(P.zMin, P.zMax, P.yMin, P.yMax);
+  hueco(BANDEJA_Z + 0.7, BANDEJA_Z + 11.7, 19.3, 30.2);
+  hueco(-FUENTE.ancho / 2 + 0.3, FUENTE.ancho / 2 - 0.3, 1.0, 9.2);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false });
+  geo.rotateY(Math.PI / 2);
+  const panel = new THREE.Mesh(geo, chapa);
+  panel.position.x = -L / 2;
+  panel.castShadow = true;
+  panel.receiveShadow = true;
+  g.add(panel);
+  // Rejilla del ventilador trasero, a un lado de los puertos
+  const tex = texturaMalla();
+  tex.repeat.set(3, 3);
+  const rejilla = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.6, roughness: 0.5 }));
+  rejilla.rotation.y = -Math.PI / 2;
+  rejilla.position.set(-L / 2 - 0.02, (P.yMin + P.yMax) / 2, P.zMax + 7.5);
+  g.add(rejilla);
+
+  // Panel de puertos de la placa: video arriba, USB abajo (como en el dibujo 2D)
+  const placaPuertos = new THREE.Mesh(new THREE.BoxGeometry(0.1, P.yMax - P.yMin, P.zMax - P.zMin), m.metalOscuro);
+  placaPuertos.position.set(-L / 2 + 0.15, (P.yMin + P.yMax) / 2, (P.zMin + P.zMax) / 2);
+  g.add(placaPuertos);
+  const puerto = (y: number, z: number, h: number, d: number, mat: THREE.Material) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, d), mat);
+    p.position.set(-L / 2 - 0.05, y, z);
+    g.add(p);
+  };
+  const zc = (P.zMin + P.zMax) / 2;
+  puerto(P.yMax - 2.6, zc, 1.0, 1.6, m.negro); // video de la placa
+  puerto(P.yMax - 4.8, zc, 1.3, 1.6, m.negro); // red
+  for (let i = 0; i < 4; i++) puerto(P.yMin + 2.8 + (i % 2) * 1.5, zc + (i < 2 ? -0.8 : 0.8), 0.6, 1.3, m.grisClaro); // USB
+  return g;
 }
 
 /** Fuente ATX con el ventilador hacia abajo (rejilla en la cara inferior) y su nombre en el costado. */
@@ -607,7 +673,90 @@ export function crearFuente(m: Materiales, nombre: string, largo: number): THREE
   g.add(rotulo);
   // Salida de cables (fuente no modular)
   g.add(en(bloque(0.3, 2.4, 3.0, m.negro, 0.1), largo + 0.1, FUENTE.alto - 3.4, 1.5));
+  // Atrás: enchufe de poder e interruptor
+  g.add(en(bloque(0.4, 2.2, 3.0, m.negro, 0.1), -0.15, FUENTE.alto - 4.2, -3.5));
+  g.add(en(bloque(0.4, 1.4, 0.9, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5 }), 0.08), -0.15, FUENTE.alto - 3.6, -0.8));
   return g;
+}
+
+export interface EscritorioModelo {
+  grupo: THREE.Group;
+  /** Pantalla del monitor (negra mientras está apagado). */
+  pantalla: THREE.Mesh;
+  upsPantalla: THREE.Mesh;
+  /** Puntos (en el mundo) de donde salen los cables: entrada DisplayPort del monitor, tableta y UPS. */
+  entradaMonitor: THREE.Vector3;
+  salidaTableta: THREE.Vector3;
+  tomaUps: THREE.Vector3;
+}
+
+/** Escritorio (paso 12): mesa, monitor ProArt de 27", teclado y mouse, tableta y UPS. */
+export function crearEscritorio(m: Materiales, nombres: { monitor: string; ups: string }): EscritorioModelo {
+  const g = new THREE.Group();
+  const madera = new THREE.MeshStandardMaterial({ color: 0x8a6d4f, roughness: 0.7 });
+  g.add(en(bloque(190, 3, 84, madera, 0.6), 0, -3, -4));
+
+  // Monitor: base, columna, panel con bisel fino y pantalla
+  const { x, z, ancho, alto, centroY } = MONITOR;
+  const negroMate = new THREE.MeshStandardMaterial({ color: 0x1c1d20, metalness: 0.3, roughness: 0.55 });
+  g.add(en(bloque(26, 1.2, 20, m.metalOscuro, 0.5), x, 0, z + 2));
+  g.add(en(bloque(5, centroY - 10, 3, m.metalOscuro, 0.4), x, 1.2, z - 2.2));
+  g.add(en(bloque(ancho + 1.6, alto + 2.4, 2.4, negroMate, 0.3), x, centroY - (alto + 2.4) / 2 - 0.4, z));
+  const pantalla = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.22, metalness: 0.1 }));
+  pantalla.position.set(x, centroY, z + 1.22);
+  g.add(pantalla);
+  const nombre = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.2), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombres.monitor, 1400, 120), roughness: 0.6 }));
+  nombre.position.set(x, centroY - alto / 2 - 1.0, z + 1.22);
+  g.add(nombre);
+
+  // Teclado y mouse MK540, tableta Wacom One M con su lápiz
+  const teclado = new THREE.Group();
+  teclado.add(bloque(46, 2.0, 15, negroMate, 0.5));
+  const tecla = new THREE.BoxGeometry(1.6, 0.5, 1.6);
+  const teclas = new THREE.InstancedMesh(tecla, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6 }), 21 * 5);
+  const mm = new THREE.Matrix4();
+  for (let i = 0; i < 21 * 5; i++) {
+    mm.makeTranslation(-21 + (i % 21) * 2.05, 2.1, -5 + Math.floor(i / 21) * 2.3);
+    teclas.setMatrixAt(i, mm);
+  }
+  teclado.add(teclas);
+  teclado.position.set(x + 2, 0, 16);
+  g.add(teclado);
+  const mouse = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), negroMate);
+  mouse.scale.set(0.9, 0.55, 1.4);
+  mouse.position.set(x + 34, 0.8, 18);
+  mouse.castShadow = true;
+  g.add(mouse);
+  const tableta = new THREE.Group();
+  tableta.add(bloque(26, 0.9, 18, negroMate, 0.8));
+  tableta.add(en(bloque(21, 0.05, 13.5, new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.8 }), 0.2), 0, 0.9, 0.5));
+  const lapiz = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.3, 15, 12), negroMate);
+  lapiz.rotation.z = Math.PI / 2;
+  lapiz.rotation.y = 0.3;
+  lapiz.position.set(0, 1.4, 11);
+  tableta.add(lapiz);
+  tableta.position.set(x - 42, 0, 14);
+  g.add(tableta);
+
+  // UPS con su pantalla al frente
+  const ups = bloque(UPS3D.ancho, UPS3D.alto, UPS3D.fondo, negroMate, 0.6);
+  ups.position.set(UPS3D.x, 0, UPS3D.z);
+  g.add(ups);
+  const upsPantalla = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  upsPantalla.position.set(UPS3D.x, UPS3D.alto - 6, UPS3D.z + UPS3D.fondo / 2 + 0.02);
+  g.add(upsPantalla);
+  const upsNombre = new THREE.Mesh(new THREE.PlaneGeometry(13, 1.3), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombres.ups, 1400, 140), roughness: 0.6 }));
+  upsNombre.position.set(UPS3D.x, 4, UPS3D.z + UPS3D.fondo / 2 + 0.02);
+  g.add(upsNombre);
+
+  return {
+    grupo: g,
+    pantalla,
+    upsPantalla,
+    entradaMonitor: new THREE.Vector3(x + 9, centroY - 12, z - 1.4),
+    salidaTableta: new THREE.Vector3(x - 42 + 13, 0.6, 8),
+    tomaUps: new THREE.Vector3(UPS3D.x + 3, UPS3D.alto - 4, UPS3D.z - UPS3D.fondo / 2),
+  };
 }
 
 /**

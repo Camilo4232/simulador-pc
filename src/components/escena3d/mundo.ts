@@ -3,21 +3,23 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { componente } from '../../data/componentes';
 import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
-import { CHASIS, MESA, MESA_INICIO } from '../escenas/zonas';
+import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
-  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FUENTE, GPU, M2, PALANCA,
-  PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, ZONAS_3D,
+  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FUENTE, GPU, M2, MONITOR,
+  PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
-  crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearFuente, crearGpu, crearMateriales,
-  crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo, type Materiales,
-  type PlacaModelo,
+  crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente, crearGpu,
+  crearMateriales, crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
+  type EscritorioModelo, type Materiales, type PlacaModelo,
 } from './modelos';
+import { texturaRotulo } from './texturas';
 
-/** Escenas que tienen vista 3D. */
-export type Escena3DId = 'mesa' | 'chasis';
+/** Escenas que tienen vista 3D (todas las del armado). */
+export type Escena3DId = 'mesa' | 'chasis' | 'escritorio' | 'encendido';
 
 export interface Vista3D {
   e: ArmadoEstado;
@@ -42,7 +44,10 @@ interface Animado {
   flota: boolean;
 }
 
-const ETIQUETAS: Record<string, string> = Object.fromEntries([...MESA_INICIO, ...MESA, ...CHASIS].map((z) => [z.id, z.etiqueta]));
+const ETIQUETAS: Record<string, string> = {
+  ...Object.fromEntries([...MESA_INICIO, ...MESA, ...CHASIS, ...ESCRITORIO].map((z) => [z.id, z.etiqueta])),
+  encender: 'Botón de encendido',
+};
 /** La placa parada en el chasis: x igual, z de la placa → −y del mundo, y de la placa → +z. */
 const GIRO_CHASIS = new THREE.Euler(Math.PI / 2, 0, 0);
 const MATRIZ_PLACA_CHASIS = new THREE.Matrix4().compose(
@@ -85,6 +90,20 @@ export class Mundo {
   private claveCables = '';
   private brazo: THREE.Group | null = null;
   private claveBrazo = '';
+  private readonly torre = new THREE.Group();
+  private readonly tapete: THREE.Mesh;
+  private readonly grupoEscritorio = new THREE.Group();
+  private readonly escritorio: EscritorioModelo;
+  private readonly cablesEscritorio = new THREE.Group();
+  private claveEscritorio = '';
+  private readonly css: CSS3DRenderer;
+  private readonly pantallaCss: CSS3DObject;
+  /** Elemento HTML que se ve dentro del monitor 3D (la BIOS); React lo llena con un portal. */
+  readonly pantallaDom: HTMLDivElement;
+  private readonly rotores: THREE.Object3D[] = [];
+  private readonly lucesRam: THREE.MeshStandardMaterial[] = [];
+  private readonly texUps: { encendida: THREE.Texture; apagada: THREE.Texture };
+  private encendido = false;
   private escenaActual: Escena3DId | null = null;
   /** Al cambiar de escena las piezas saltan a su lugar en vez de cruzar la pantalla. */
   private saltar = false;
@@ -147,10 +166,16 @@ export class Mundo {
     interior.position.set(-2, CHASIS3D.alto * 0.62, CHASIS3D.ancho / 2 + 10);
     this.grupoChasis.add(this.chasis.grupo, ...Object.values(this.fuentes), this.cablesChasis, interior);
     for (const f of Object.values(this.fuentes)) f.visible = false;
-    this.escena.add(crearTapete(), this.grupoMesa, this.grupoChasis);
+    this.tapete = crearTapete();
+    this.escritorio = crearEscritorio(m, { monitor: componente('monitor').referencia, ups: componente('ups').referencia });
+    this.grupoEscritorio.add(this.escritorio.grupo, this.cablesEscritorio);
+    this.texUps = { encendida: texturaRotulo('EN LÍNEA', 512, 180), apagada: texturaRotulo('— — —', 512, 180) };
+    // La torre (chasis + placa) se mueve entera al escritorio
+    this.torre.add(this.grupoChasis);
+    this.escena.add(this.tapete, this.grupoMesa, this.torre, this.grupoEscritorio);
     this.placa = crearPlaca(m, componente('board').referencia);
     this.placaRaiz.add(this.placa.grupo);
-    this.escena.add(this.placaRaiz);
+    this.torre.add(this.placaRaiz);
     this.gpu.add(crearGpu(m, componente('gpu').referencia.replace(/^MSI /, '').replace(/ 8G.*$/, '')));
     const tornillos = new THREE.Group();
     tornillos.name = 'tornillos';
@@ -182,6 +207,32 @@ export class Mundo {
     this.cable = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.6 }));
     this.cable.castShadow = true;
     this.placaRaiz.add(this.cable);
+
+    // Lo que se anima al encender: ventiladores y barras de luz de la memoria
+    this.torre.traverse((o) => {
+      if (o.name === 'rotor') this.rotores.push(o);
+    });
+    for (const g of Object.values(this.ram)) {
+      const luz = g.getObjectByName('luz') as THREE.Mesh | undefined;
+      if (luz) {
+        luz.material = (luz.material as THREE.MeshStandardMaterial).clone();
+        this.lucesRam.push(luz.material as THREE.MeshStandardMaterial);
+      }
+    }
+
+    // Pantalla HTML dentro del monitor (CSS3D): la BIOS real, con sus botones
+    this.css = new CSS3DRenderer();
+    this.css.domElement.className = 'escena-3d-css';
+    contenedor.appendChild(this.css.domElement);
+    this.pantallaDom = document.createElement('div');
+    this.pantallaDom.className = 'pantalla-3d';
+    this.pantallaDom.style.width = `${PANTALLA_PX.ancho}px`;
+    this.pantallaDom.style.height = `${PANTALLA_PX.alto}px`;
+    this.pantallaCss = new CSS3DObject(this.pantallaDom);
+    this.pantallaCss.scale.setScalar(MONITOR.ancho / PANTALLA_PX.ancho);
+    this.pantallaCss.position.set(MONITOR.x, MONITOR.centroY, MONITOR.z + 1.3);
+    this.pantallaCss.visible = false;
+    this.grupoEscritorio.add(this.pantallaCss);
 
     this.crearZonas();
 
@@ -224,7 +275,7 @@ export class Mundo {
       grupo.add(golpe, borde, relleno);
       borde.visible = relleno.visible = false;
       if (id === 'palanca') continue;
-      ({ placa: this.placaRaiz, mesa: this.grupoMesa, chasis: this.grupoChasis, gpu: this.gpu })[z.padre].add(grupo);
+      ({ placa: this.placaRaiz, mesa: this.grupoMesa, chasis: this.grupoChasis, gpu: this.gpu, escritorio: this.grupoEscritorio })[z.padre].add(grupo);
       this.zonas.set(id, { id, golpe, borde, relleno });
     }
     // La palanca: su zona gira con ella
@@ -253,10 +304,22 @@ export class Mundo {
     const enMano = (id: string) => sel === id;
     const libre = e.modo === 'libre';
     const enMesa = v.escena === 'mesa';
+    const enEscritorio = v.escena === 'escritorio' || v.escena === 'encendido';
     this.saltar = this.escenaActual !== v.escena;
     this.escenaActual = v.escena;
     this.grupoMesa.visible = enMesa;
     this.grupoChasis.visible = !enMesa;
+    this.grupoEscritorio.visible = enEscritorio;
+    this.tapete.visible = !enEscritorio;
+    // La torre: en su lugar en la mesa y en el chasis; en el escritorio, a la derecha, con la parte trasera a la vista
+    if (enEscritorio) {
+      this.torre.position.set(TORRE_ESCRITORIO.x, 0, TORRE_ESCRITORIO.z);
+      this.torre.rotation.set(0, TORRE_ESCRITORIO.giro, 0);
+    } else {
+      this.torre.position.set(0, 0, 0);
+      this.torre.rotation.set(0, 0, 0);
+    }
+    this.encendido = !!e.flags.encendido;
 
     // Placa. En la mesa: sobre la caja (también si ya pasó al chasis) o en la mano. En el chasis: sobre los
     // separadores (en el modo libre ya está montada) o en la mano, frente al lado abierto.
@@ -356,6 +419,7 @@ export class Mundo {
     if (tornillos) tornillos.visible = !!e.flags.tornillos;
 
     if (!enMesa) this.actualizarChasis(v, ranuraGpu);
+    if (enEscritorio) this.actualizarEscritorio(e);
 
     // Zonas: destacadas en verde; las demás activas, tenues mientras hay algo en la mano
     for (const z of this.zonas.values()) {
@@ -372,7 +436,8 @@ export class Mundo {
     const clave = `${e.modo}-${libre ? 0 : e.paso}-${v.escena}`;
     if (clave !== this.pasoEnfocado) {
       this.pasoEnfocado = clave;
-      const enfoque = libre ? (enMesa ? 'todo' : 'chasis') : ENFOQUE_DEL_PASO[e.paso] ?? (enMesa ? 'todo' : 'chasis');
+      const porEscena: Record<Escena3DId, string> = { mesa: 'todo', chasis: 'chasis', escritorio: 'escritorio', encendido: 'monitor' };
+      const enfoque = libre ? porEscena[v.escena] : ENFOQUE_DEL_PASO[e.paso] ?? porEscena[v.escena];
       this.enfocar(enfoque, !anterior || this.saltar);
     }
     this.saltar = false;
@@ -420,6 +485,67 @@ export class Mundo {
     }
 
     this.dibujarCables(e);
+  }
+
+  /** Escritorio: pantalla del monitor, UPS, luz de encendido y cables de los periféricos. */
+  private actualizarEscritorio(e: ArmadoEstado) {
+    const on = this.encendido;
+    // El monitor muestra la BIOS (HTML) solo encendido y con señal de video conectada
+    this.pantallaCss.visible = on && !!e.cables['cable-monitor'];
+    const upsMat = this.escritorio.upsPantalla.material as THREE.MeshStandardMaterial;
+    const tex = on ? this.texUps.encendida : this.texUps.apagada;
+    if (upsMat.map !== tex) {
+      upsMat.map = tex;
+      upsMat.needsUpdate = true;
+    }
+    const led = this.chasis.grupo.getObjectByName('led-encendido') as THREE.Mesh | undefined;
+    if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0x4cc26a : 0x000000);
+
+    const clave = JSON.stringify([e.cables['cable-monitor'], e.cables.tablet, e.cables.combo, e.cables['cable-torre'], e.piezas.PCIE_SUP, e.piezas.PCIE_INF]);
+    if (clave === this.claveEscritorio) return;
+    this.claveEscritorio = clave;
+    for (const c of [...this.cablesEscritorio.children]) {
+      this.cablesEscritorio.remove(c);
+      if ((c as THREE.Mesh).geometry) (c as THREE.Mesh).geometry.dispose();
+    }
+    // Las piezas ya están en su lugar: se toman las posiciones finales para los extremos de los cables
+    for (const an of this.animados.values()) {
+      an.obj.position.copy(an.pos);
+      an.obj.quaternion.setFromEuler(an.rot);
+    }
+    this.escena.updateMatrixWorld(true);
+    const punto = (zona: string) => this.zonas.get(zona)?.golpe.getWorldPosition(new THREE.Vector3()) ?? null;
+    const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.7 });
+    const tubo = (puntos: THREE.Vector3[], radio: number) => {
+      const t = new THREE.Mesh(geometriaTubo(puntos, radio), negro);
+      t.castShadow = true;
+      this.cablesEscritorio.add(t);
+    };
+    const detrasTorre = (p: THREE.Vector3, dz = 6) => v3(p.x, p.y, p.z + dz);
+
+    const mon = e.cables['cable-monitor'];
+    const finMon = mon ? punto(mon) : null;
+    if (finMon) {
+      const ini = this.escritorio.entradaMonitor;
+      tubo([ini, v3(ini.x + 2, 4, ini.z - 4), v3(ini.x + 30, 1, ini.z), v3(finMon.x - 4, 1.5, finMon.z + 10), detrasTorre(finMon, 4), finMon], 0.35);
+    }
+    const usb = punto('USB_TORRE');
+    if (usb && e.cables.tablet) {
+      const ini = this.escritorio.salidaTableta;
+      tubo([ini, v3(ini.x + 10, 0.6, ini.z + 6), v3(usb.x - 6, 0.8, usb.z + 18), detrasTorre(usb, 5), usb], 0.2);
+    }
+    if (usb && e.cables.combo) {
+      // Receptor del teclado y mouse: un USB corto enchufado en el panel trasero
+      const r = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5 }));
+      r.position.copy(usb).add(v3(0.9, -0.8, 0.9));
+      this.cablesEscritorio.add(r);
+    }
+    if (e.cables['cable-torre']) {
+      // Cable de poder: del enchufe de la fuente (atrás, abajo) a la UPS
+      const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, 0.8 + FUENTE.alto - 3.1, -3.5));
+      const toma = this.escritorio.tomaUps;
+      tubo([enchufe, v3(enchufe.x, 2, enchufe.z + 8), v3(20, 1, 26), v3(toma.x + 10, 1, toma.z - 6), v3(toma.x, toma.y - 6, toma.z - 3), toma], 0.45);
+    }
   }
 
   /** Cables de la fuente y del panel frontal: sueltos, o pasados por detrás de la bandeja después de "Organizar". */
@@ -647,6 +773,7 @@ export class Mundo {
     const w = Math.max(1, this.contenedor.clientWidth);
     const h = Math.max(1, this.contenedor.clientHeight);
     this.renderer.setSize(w, h, false);
+    this.css.setSize(w, h);
     this.camara.aspect = w / h;
     this.camara.updateProjectionMatrix();
   }
@@ -670,6 +797,14 @@ export class Mundo {
     const pulso = 0.16 + 0.12 * (0.5 + 0.5 * Math.sin(t * 4));
     for (const z of this.zonas.values()) if (z.relleno.visible) (z.relleno.material as THREE.MeshBasicMaterial).opacity = pulso;
 
+    // Encendido: giran los ventiladores y la memoria muestra su luz RGB
+    if (this.encendido) {
+      for (const r of this.rotores) r.rotateX(dt * 9);
+      this.lucesRam.forEach((mat, i) => mat.emissive.setHSL((t * 0.12 + i * 0.08) % 1, 0.9, 0.5));
+    } else {
+      for (const mat of this.lucesRam) mat.emissive.set(0x000000);
+    }
+
     if (this.transicion) {
       const k = Math.min(1, (performance.now() - this.transicion.inicio) / this.transicion.dur);
       const s = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
@@ -679,6 +814,7 @@ export class Mundo {
     }
     this.controles.update();
     this.renderer.render(this.escena, this.camara);
+    this.css.render(this.escena, this.camara);
     this.posicionarEtiquetas();
   };
 
@@ -698,5 +834,6 @@ export class Mundo {
     });
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.css.domElement.remove();
   }
 }

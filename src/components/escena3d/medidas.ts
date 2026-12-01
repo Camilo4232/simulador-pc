@@ -39,12 +39,28 @@ export const SEPARADOR = 0.6;
 export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 2 + PLACA_CM / 2, y: CHASIS3D.alto - 3.5 - PLACA_CM / 2, z: BANDEJA_Z + SEPARADOR + GROSOR_PCB };
 /** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta. */
 export const FUENTE = { largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8 };
-/** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y. */
-export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -12.6 };
+/** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y.
+ *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. */
+export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -13.6 };
 /** Posición de los agujeros de montaje de la placa (y de los separadores del chasis). */
 export const AGUJEROS: [number, number][] = [[-11.4, -11.3], [11.3, -11.3], [-11.4, 9.0], [11.3, 9.0], [1.9, 9.0], [-11.4, 2.0]];
 
-export type Padre = 'placa' | 'mesa' | 'chasis' | 'gpu';
+/** Panel de puertos traseros de la placa, visto desde atrás del chasis (en coordenadas del chasis). */
+export const PUERTOS_TRASEROS = {
+  yMin: PLACA_EN_CHASIS.y - 1.0, yMax: PLACA_EN_CHASIS.y + 9.8,
+  zMin: PLACA_EN_CHASIS.z, zMax: PLACA_EN_CHASIS.z + 3.4,
+};
+
+// --- Escritorio (paso 12) y encendido (13 a 15) -------------------------------------------------------------------
+// El escritorio es el piso (y = 0). La torre es el mismo chasis, girada para mostrar su parte trasera a la cámara.
+export const TORRE_ESCRITORIO = { x: 56, z: -14, giro: Math.PI / 2 };
+/** ASUS ProArt PA278QGV: 27" en 16:9 (pantalla de 59,8 × 33,6 cm, por la diagonal de 27"). */
+export const MONITOR = { x: -4, z: -22, ancho: 59.8, alto: 33.6, centroY: 31 };
+export const UPS3D = { x: -62, z: -8, ancho: 15, alto: 23, fondo: 36 };
+/** La pantalla HTML (BIOS) se dibuja a este tamaño en píxeles y se escala al monitor. */
+export const PANTALLA_PX = { ancho: 800, alto: 450 };
+
+export type Padre = 'placa' | 'mesa' | 'chasis' | 'gpu' | 'escritorio';
 
 /** Caja de una zona: centro y tamaño en cm, en el sistema de su padre (la placa, la mesa, el chasis o la GPU). */
 export interface Caja3D {
@@ -65,6 +81,12 @@ export const ZONAS_3D: Record<string, Caja3D> = {
   'chasis-placa': enChasis(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, BANDEJA_Z + 0.9, PLACA_CM, PLACA_CM, 1.6),
   'chasis-fuente': enChasis(FUENTE.x + FUENTE.largo / 2, FUENTE.alto / 2 + 0.8, 0, FUENTE.largo, FUENTE.alto, FUENTE.ancho),
   GPU8: en('gpu')(GPU.x0 + GPU.largo - 3.2, GPU.alto + 0.4, 1.6, 2.6, 1.4, 1.8),
+  // Escritorio: salidas de la GPU, panel trasero de la placa, UPS y botón de encendido (arriba, al frente)
+  GPU_DP: en('gpu')(GPU.x0 - 0.45, 4.6, 0.6, 0.9, 7.0, 1.6),
+  PLACA_VIDEO: enChasis(-CHASIS3D.largo / 2 - 0.3, PUERTOS_TRASEROS.yMax - 2.6, PLACA_EN_CHASIS.z + 1.7, 0.8, 2.4, 2.4),
+  USB_TORRE: enChasis(-CHASIS3D.largo / 2 - 0.3, PUERTOS_TRASEROS.yMin + 4.2, PLACA_EN_CHASIS.z + 1.7, 0.8, 3.6, 2.8),
+  encender: enChasis(CHASIS3D.largo / 2 - 4, CHASIS3D.alto + 0.4, 5, 3, 1.2, 3),
+  UPS: en('escritorio')(UPS3D.x, UPS3D.alto / 2, UPS3D.z, UPS3D.ancho + 1, UPS3D.alto + 1, UPS3D.fondo + 1),
   socket: enPlaca(SOCKET.x, 0.7, SOCKET.z, SOCKET.pines + 0.8, 1.4, SOCKET.pines + 0.8),
   disipador: enPlaca(SOCKET.x, 3, SOCKET.z, 7.5, 6, 8.4),
   ...Object.fromEntries(RANURAS_DIMM.map((r, i) => [r, enPlaca(DIMM.xs[i]!, 0.8, DIMM.zCentro, 0.95, 1.6, DIMM.largo)])),
@@ -78,7 +100,6 @@ export const ZONAS_3D: Record<string, Caja3D> = {
   USBC: enPlaca(-6.8, 0.5, 11.6, 1.6, 1.0, 1.0),
   USB3: enPlaca(-3.9, 0.5, 11.6, 2.6, 1.0, 1.0),
   PANEL: enPlaca(1.7, 0.5, 11.6, 2.2, 1.0, 1.0),
-  PLACA_VIDEO: enPlaca(-11.4, 2, -6.8, 1.6, 2.4, 3.6),
 };
 
 /** A dónde mira la cámara para cada zona y desde qué distancia (o un punto fijo del mundo, `centro`). */
@@ -90,6 +111,10 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   frontal: { zona: 'chasis-placa', distancia: 72, desde: [0.3, 0.12, 1], centro: [2, 20, 0] },
   // Paso 10: centrado en la tarjeta (ranura superior), un poco desde el frente para ver su canto y el brazo
   gpu: { zona: 'PCIE_SUP', distancia: 82, desde: [0.3, 0.28, 1], centro: [-10, 26, -3] },
+  // Paso 12: el escritorio entero, con la parte trasera de la torre a la derecha
+  escritorio: { zona: 'UPS', distancia: 240, desde: [0.1, 0.45, 1], centro: [8, 20, -8] },
+  // Pasos 13 a 15: de frente al monitor, con la pantalla llenando el cuadro
+  monitor: { zona: 'UPS', distancia: 74, desde: [0, 0.06, 1], centro: [MONITOR.x, MONITOR.centroY, MONITOR.z] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   caja: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   bolsa: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
@@ -110,4 +135,5 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
 export const ENFOQUE_DEL_PASO: Record<number, string> = {
   1: 'todo', 2: 'socket', 3: 'A2', 4: 'M2_1', 5: 'disipador',
   6: 'chasis', 7: 'chasis-placa', 8: 'chasis-fuente', 9: 'frontal', 10: 'gpu', 11: 'chasis',
+  12: 'escritorio', 13: 'monitor', 14: 'monitor', 15: 'monitor',
 };

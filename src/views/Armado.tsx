@@ -17,7 +17,7 @@ import { Escena } from '../components/escenas/Escena';
 import { MesaDeTrabajo } from '../components/escenas/MesaDeTrabajo';
 import { Chasis } from '../components/escenas/Chasis';
 import { Escritorio } from '../components/escenas/Escritorio';
-import { Bios } from '../components/escenas/Bios';
+import { Bios, BiosLateral } from '../components/escenas/Bios';
 import { Checklist } from '../components/Checklist';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../components/escenas/zonas';
 
@@ -210,7 +210,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
       return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
     });
 
-  const en3d = vista3d && !sinWebGL && (escena === 'mesa' || escena === 'chasis');
+  const en3d = vista3d && !sinWebGL;
 
   const alSoltar = (ev: DragEndEvent) => {
     setArrastrando(null);
@@ -300,13 +300,12 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
                 </div>
               )}
             </div>
-            {vista3d && !sinWebGL && escena === 'escritorio' && (
-              <p className="nota">Por ahora la vista 3D cubre la mesa de trabajo y el chasis (pasos 1 a 11); el escritorio se muestra en 2D.</p>
-            )}
-            {en3d && (escena === 'mesa' || escena === 'chasis') && (
+            {en3d && (
               <Escena3D e={e} escena={escena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido || !!arrastrando}
-                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })} control={control3d} onSinWebGL={() => setSinWebGL(true)} />
+                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })} control={control3d} onSinWebGL={() => setSinWebGL(true)}
+                pantalla={(escena === 'escritorio' || escena === 'encendido') && <Bios e={e} dispatch={dispatch} rapido={automatico} soloPantalla />} />
             )}
+            {en3d && escena === 'encendido' && (e.paso <= 13 || libre) && e.flags.post && !e.flags.guardar && <BiosLateral />}
             {escena === 'mesa' && !en3d && (
               <Escena titulo="Mesa de trabajo" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
                 onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
@@ -319,13 +318,13 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
                 <Chasis e={e} libre={libre} />
               </Escena>
             )}
-            {escena === 'escritorio' && (
+            {escena === 'escritorio' && !en3d && (
               <Escena titulo="Escritorio" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
                 onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
                 <Escritorio e={e} />
               </Escena>
             )}
-            {escena === 'encendido' && (e.paso <= 13 || libre) && <Bios e={e} dispatch={dispatch} rapido={automatico} />}
+            {escena === 'encendido' && !en3d && (e.paso <= 13 || libre) && <Bios e={e} dispatch={dispatch} rapido={automatico} />}
             {escena === 'encendido' && !libre && e.paso === 14 && (
               <Checklist titulo="Instalar Windows y controladores" items={CHECKLIST_WINDOWS} hechos={e.checks}
                 onCambiar={(item) => dispatch({ tipo: 'check', item })} />

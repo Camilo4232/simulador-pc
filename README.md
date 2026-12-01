@@ -65,7 +65,7 @@ Atajos útiles en la sustentación:
 
 ## Vista 3D
 
-En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre los pasos 1 a 11:
+En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre los 15 pasos:
 
 - **Mesa de trabajo (pasos 1 a 5):** la placa sobre su caja, el socket AM5 con su palanca y placa de carga, el
   procesador con el triángulo dorado, las cuatro ranuras de memoria, las tres M.2 y el Arctic Freezer 36.
@@ -74,7 +74,11 @@ En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre
   CX650 con el ventilador hacia abajo, la RTX 5060 (197 × 120 × 40 mm, del documento), los tornillos, el brazo
   antipandeo y los cables: sueltos, o por detrás de la bandeja después de "Organizar cables".
 
-El escritorio y el encendido (pasos 12 a 15) se ven en 2D.
+- **Escritorio (paso 12):** el monitor ProArt de 27", el teclado y el mouse MK540, la Wacom One M y la UPS. La misma
+  torre, cerrada y girada para ver su parte trasera, con los puertos de la placa, las salidas de la GPU y el enchufe
+  de la fuente. Se enciende con el botón de arriba de la torre.
+- **Encendido (pasos 13 a 15):** giran los ventiladores, la memoria enciende su luz y la UPS dice "EN LÍNEA". La BIOS
+  real, con sus botones (EXPO, Guardar y salir), se ve dentro de la pantalla del monitor 3D.
 
 - Funciona igual que el 2D: arrastrar la pieza del inventario a la zona verde, o clic en la pieza y clic en la zona.
   Los botones (palanca, rotar, pasta...) son los mismos.
@@ -100,7 +104,7 @@ navegadores el simulador funciona igual, sin las herramientas.
   las advertencias, la memoria en cualquier ranura y que "Completar automáticamente" termine los 15 pasos.
 - `node pruebas-navegador/recorrido.mjs`: arma los 15 pasos en un navegador real (Edge o Chrome sin ventana), con
   arrastres de mouse de verdad. Con `--clic` lo hace solo con clics y con `--teclado` solo con el teclado. Con `--3d`
-  hace los pasos 1 a 11 sobre la vista 3D (se combina con `--clic`). Antes hay que correr `npm run build`. No instala
+  hace los 15 pasos sobre la vista 3D (se combina con `--clic`). Antes hay que correr `npm run build`. No instala
   nada: habla con el navegador por su protocolo de depuración. Guarda capturas en `pruebas-navegador/capturas/`.
 - `src/tests/herramientas.test.ts` prueba las herramientas WebMCP: que respeten las reglas del armado y que con ellas
   se completen los 15 pasos.

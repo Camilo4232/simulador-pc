@@ -18,15 +18,27 @@ interface Props {
   dispatch: (a: Accion) => void;
   /** En "Completar automáticamente" no se espera la animación del POST. */
   rapido: boolean;
+  /** Vista 3D: solo el contenido de la pantalla (el monitor es el 3D; el texto lateral va aparte). */
+  soloPantalla?: boolean;
 }
 
-/** Marco de monitor alrededor de la pantalla. */
-function Monitor({ children }: { children: ReactNode }) {
-  return <div className="monitor-marco">{children}</div>;
+/** Texto al lado de la BIOS: por qué DDR5-6000 (sección 4.3). */
+export function BiosLateral() {
+  return (
+    <aside className="bios-lateral">
+      <h4>¿Por qué DDR5-6000 y no más?</h4>
+      <p>{textoVelocidad()}</p>
+    </aside>
+  );
+}
+
+/** Marco de monitor alrededor de la pantalla (en 3D el monitor ya está dibujado: sin marco). */
+function MarcoMonitor({ sinMarco, children }: { sinMarco: boolean; children: ReactNode }) {
+  return sinMarco ? <>{children}</> : <div className="monitor-marco">{children}</div>;
 }
 
 /** Primer encendido (sección 9): POST, entrenamiento de memoria, BIOS con EXPO y "Sistema listo". */
-export function Bios({ e, dispatch, rapido }: Props) {
+export function Bios({ e, dispatch, rapido, soloPantalla = false }: Props) {
   const montaje = montajeDe(e);
   const ranuraSsd = montaje.ssd ? NOMBRE_M2[montaje.ssd.ranura] : '—';
   const lineasPost = [
@@ -57,31 +69,31 @@ export function Bios({ e, dispatch, rapido }: Props) {
 
   if (!e.flags.encendido) {
     return (
-      <Monitor>
+      <MarcoMonitor sinMarco={soloPantalla}>
       <div className="pantalla pantalla-apagada">
         <p>El equipo está apagado.</p>
         <p>El encendido se habilita cuando el armado está completo y las reglas 1 a 10 cumplen.</p>
       </div>
-      </Monitor>
+      </MarcoMonitor>
     );
   }
 
   if (esperandoAviso && avisoMonitor) {
     return (
-      <Monitor>
+      <MarcoMonitor sinMarco={soloPantalla}>
       <div className="pantalla">
         <p className="pantalla-aviso">Advertencia (regla 10): {avisoMonitor.explicacion}</p>
         <button className="boton boton-pantalla" data-accion="aviso-visto" onClick={() => dispatch({ tipo: 'hacer', id: 'aviso-visto' })}>
           Continuar de todos modos
         </button>
       </div>
-      </Monitor>
+      </MarcoMonitor>
     );
   }
 
   if (!e.flags.post) {
     return (
-      <Monitor>
+      <MarcoMonitor sinMarco={soloPantalla}>
       <div className="pantalla" aria-live="polite">
         <p className="pantalla-titulo">POST</p>
         {lineasPost.slice(0, rapido ? lineasPost.length : visibles).map((l) => (
@@ -93,13 +105,13 @@ export function Bios({ e, dispatch, rapido }: Props) {
           </p>
         )}
       </div>
-      </Monitor>
+      </MarcoMonitor>
     );
   }
 
   if (e.flags.guardar) {
     return (
-      <Monitor>
+      <MarcoMonitor sinMarco={soloPantalla}>
       <div className="pantalla">
         <p className="pantalla-titulo pantalla-ok">✓ Sistema listo</p>
         <ul className="pantalla-lista">
@@ -112,13 +124,11 @@ export function Bios({ e, dispatch, rapido }: Props) {
           <li>{componente('monitor').referencia}</li>
         </ul>
       </div>
-      </Monitor>
+      </MarcoMonitor>
     );
   }
 
-  return (
-    <div className="bios">
-      <Monitor>
+  const principal = (
       <div className="pantalla bios-principal">
         <p className="pantalla-titulo">CONFIGURACIÓN DEL SISTEMA (BIOS)</p>
         <dl className="bios-datos">
@@ -148,11 +158,12 @@ export function Bios({ e, dispatch, rapido }: Props) {
           Guardar y salir
         </button>
       </div>
-      </Monitor>
-      <aside className="bios-lateral">
-        <h4>¿Por qué DDR5-6000 y no más?</h4>
-        <p>{textoVelocidad()}</p>
-      </aside>
+  );
+  if (soloPantalla) return principal;
+  return (
+    <div className="bios">
+      <MarcoMonitor sinMarco={false}>{principal}</MarcoMonitor>
+      <BiosLateral />
     </div>
   );
 }

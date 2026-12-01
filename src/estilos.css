@@ -1010,6 +1010,38 @@ select {
   display: block;
 }
 
+.escena-3d-css {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Pantalla HTML dentro del monitor 3D: 800 × 450 px, escalada al tamaño del monitor */
+.pantalla-3d {
+  font-size: 22px;
+  line-height: 1.35;
+  background: #07080a;
+  overflow: hidden;
+}
+
+.pantalla-3d .pantalla {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  padding: 1.1em 1.4em;
+}
+
+.pantalla-3d .bios-datos {
+  gap: 0.15em 1.2em;
+}
+
+.pantalla-3d .boton-pantalla {
+  font-size: 0.9em;
+  padding: 0.15em 0.7em;
+  margin-top: 0.3em;
+}
+
 .escena-3d-etiquetas {
   position: absolute;
   inset: 0;
