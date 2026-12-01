@@ -58,6 +58,19 @@ Atajos útiles en la sustentación:
 - **Arrastrar y soltar** funciona con mouse y pantalla táctil.
 - **Alternativa sin arrastre**: clic en la pieza y luego clic en la zona. Con el teclado: Tab hasta la pieza, Enter,
   Tab hasta la zona y Enter. El armado completo se puede hacer solo con el teclado o solo con el mouse.
+- **Memoria**: los dos módulos son iguales y cualquiera de las cuatro ranuras (A1, A2, B1, B2) los acepta. Si no
+  quedan en A2 y B2, el simulador advierte que con dos módulos el manual indica A2 y B2.
+- **Corregir sin reiniciar**: mientras dura su paso, los módulos de memoria, el SSD (hasta fijarlo), la GPU (hasta
+  atornillarla) y el cable del monitor se pueden arrastrar otra vez a otro lugar.
+
+## Pruebas
+
+- `npm run test`: pruebas unitarias de la lógica (Vitest). Cubren lo que exige la sección 11 y el armado: los errores,
+  las advertencias, la memoria en cualquier ranura y que "Completar automáticamente" termine los 15 pasos.
+- `node pruebas-navegador/recorrido.mjs`: arma los 15 pasos en un navegador real (Edge o Chrome sin ventana), con
+  arrastres de mouse de verdad. Con `--clic` lo hace solo con clics y con `--teclado` solo con el teclado. Antes hay
+  que correr `npm run build`. No instala nada: habla con el navegador por su protocolo de depuración. Guarda capturas
+  en `pruebas-navegador/capturas/`.
 
 ## Arquitectura del proyecto
 
@@ -85,10 +98,15 @@ automáticas.
 
 **`src/components/`: piezas de interfaz reutilizables.**
 - `escenas/` tiene los dibujos SVG hechos en código:
-  - `MesaDeTrabajo` (la placa vista desde arriba), `Chasis` (vista lateral), `Escritorio` (periféricos) y `Bios`
-    (POST, entrenamiento de memoria, BIOS con EXPO y "Sistema listo");
+  - `Defs` define los materiales que comparten todos los dibujos: degradados metálicos, el PCB con pistas, el plástico
+    negro, los pines dorados, las rejillas y las sombras;
+  - `Placa` dibuja la placa con todo lo que se le instala. Se dibuja una sola vez y se reutiliza: en la mesa, vista
+    desde arriba; en el chasis, la misma a escala;
+  - `MesaDeTrabajo` (tapete antiestático, caja y bolsa), `Chasis` (vista lateral), `Escritorio` (periféricos y torre
+    por detrás) y `Bios` (POST, entrenamiento de memoria, BIOS con EXPO y "Sistema listo", dentro de un monitor);
   - `zonas.ts`, con las coordenadas de cada ranura y conector, y `Escena`, que pone encima del dibujo las zonas donde se
-    sueltan las piezas.
+    sueltan las piezas. Las zonas del chasis se calculan desde las de la placa, así coinciden con el dibujo.
+- `IconoPieza` tiene el ícono de cada pieza (inventario y fichas).
 - El resto son el inventario arrastrable, las fichas de componentes, las etiquetas de estado y los checklists.
 
 Son esquemas, no a escala, y no usan imágenes externas ni logos: las marcas van solo como texto.
@@ -112,8 +130,10 @@ Cada vista toma los datos y la lógica y los muestra. `App.tsx` tiene:
 - Vite + React + TypeScript en modo estricto.
 - `@dnd-kit/core` para arrastrar y soltar.
 - `vite-plugin-singlefile` para el archivo único.
-- CSS plano con variables (`src/estilos.css`): blanco, negro y grises; el color solo marca estados (verde cumple, rojo
-  incompatible, ámbar advertencia).
+- CSS plano con variables (`src/estilos.css`): negros, blancos y grises con volumen (sombras y degradados); el color
+  solo marca estados (verde cumple, rojo incompatible, ámbar advertencia).
+
+**`pruebas-navegador/`: el recorrido completo en un navegador real** (ver "Pruebas").
 
 ## Nota sobre un dato del documento
 

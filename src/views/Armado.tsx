@@ -79,7 +79,7 @@ function itemsDeEscena(escena: TipoEscena, e: ArmadoEstado): ItemInventario[] {
   if (escena === 'mesa') {
     items = [
       pieza('board'),
-      { ...pieza('cpu'), icono: <CpuIcono rot={e.cpuRotacion} />, detalle: `Procesador · ${e.cpuRotacion === 0 ? 'triángulo alineado' : `girado ${e.cpuRotacion}°`}` },
+      { ...pieza('cpu'), icono: <CpuIcono rot={e.cpuRotacion} />, detalle: libre ? 'Procesador' : `Procesador · ${e.cpuRotacion === 0 ? 'triángulo alineado' : `girado ${e.cpuRotacion}°`}` },
       pieza('ram-1', 'Módulo de memoria 1 (16 GB DDR5)'),
       pieza('ram-2', 'Módulo de memoria 2 (16 GB DDR5)'),
       pieza('ssd'), pieza('cooler'), cable('cable-cooler-fan'),
