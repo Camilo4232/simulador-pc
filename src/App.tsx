@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import type { ControlEscena3D } from './components/escena3d/Escena3D';
+import { registrarHerramientas } from './agente';
 import { Inicio } from './views/Inicio';
 import { Armado } from './views/Armado';
 import { Componentes } from './views/Componentes';
@@ -22,6 +24,15 @@ export const VISTAS: { id: Vista; texto: string }[] = [
   { id: 'presupuesto', texto: 'Presupuesto' },
   { id: 'encendido', texto: 'Encendido' },
 ];
+
+function leerVista3d(): boolean {
+  if (window.location.hash.includes('-2d')) return false;
+  try {
+    return localStorage.getItem('simulador-vista3d') !== '0';
+  } catch {
+    return true;
+  }
+}
 
 function leerPresentacion(): boolean {
   if (window.location.hash.endsWith('-p')) return true;
@@ -61,8 +72,40 @@ export default function App() {
   const [mejoraGpu, setMejoraGpu] = useState(false);
   const [fuenteConsumo, setFuenteConsumo] = useState<IdComponente>('psu');
   const [automatico, setAutomatico] = useState(false);
+  const [vista3d, setVista3dEstado] = useState(leerVista3d);
+  const control3d = useRef<ControlEscena3D | null>(null);
   const modo = armado.modo;
   const montaje = montajeDe(armado);
+
+  const setVista3d = useCallback((v: boolean) => {
+    setVista3dEstado(v);
+    try {
+      localStorage.setItem('simulador-vista3d', v ? '1' : '0');
+    } catch {
+      // sin almacenamiento: no se recuerda
+    }
+  }, []);
+
+  // Herramientas para agentes (WebMCP): leen y cambian el mismo estado que la persona.
+  const estadoRef = useRef(armado);
+  useLayoutEffect(() => {
+    estadoRef.current = armado;
+  }, [armado]);
+  useEffect(
+    () =>
+      registrarHerramientas({
+        estado: () => estadoRef.current,
+        despachar: (a) => {
+          const nuevo = reducir(estadoRef.current, a);
+          estadoRef.current = nuevo;
+          dispatch(a);
+          return nuevo;
+        },
+        irAPestana: (p) => setVista(p),
+        enfocar: (z) => control3d.current?.enfocar(z) ?? false,
+      }),
+    [],
+  );
 
   const cambiarPresentacion = useCallback(() => {
     setPresentacion((p) => {
@@ -150,7 +193,10 @@ export default function App() {
       </header>
       <main className="contenido">
         {vista === 'inicio' && <Inicio empezar={empezar} />}
-        {vista === 'armado' && <Armado e={armado} dispatch={dispatch} automatico={automatico} setAutomatico={setAutomatico} />}
+        {vista === 'armado' && (
+          <Armado e={armado} dispatch={dispatch} automatico={automatico} setAutomatico={setAutomatico}
+            vista3d={vista3d} setVista3d={setVista3d} control3d={control3d} />
+        )}
         {vista === 'componentes' && <Componentes mostrarPruebas={modo === 'libre'} />}
         {vista === 'compatibilidad' && <Compatibilidad montaje={montaje} libre={modo === 'libre'} />}
         {vista === 'consumo' && (

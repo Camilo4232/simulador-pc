@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragStartEvent,
+  type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
 } from '@dnd-kit/core';
+import { Escena3D, ID_ESCENA_3D, type ControlEscena3D } from '../components/escena3d/Escena3D';
 import { PASOS, CHECKLIST_MONITOR, CHECKLIST_WINDOWS, type Escena as TipoEscena } from '../data/pasos';
 import { componente, type IdComponente, type IdDiseno } from '../data/componentes';
 import {
@@ -25,6 +26,20 @@ interface Props {
   dispatch: (a: Accion) => void;
   automatico: boolean;
   setAutomatico: (v: boolean) => void;
+  /** Ver la mesa de trabajo en 3D (pasos 1 a 5). */
+  vista3d: boolean;
+  setVista3d: (v: boolean) => void;
+  control3d: React.MutableRefObject<ControlEscena3D | null>;
+}
+
+/** Punto de la pantalla donde terminó un arrastre (inicio + desplazamiento). */
+function puntoFinal(ev: DragEndEvent | DragMoveEvent): { x: number; y: number } | null {
+  const a = ev.activatorEvent as (PointerEvent & TouchEvent) | null;
+  if (!a) return null;
+  const x0 = 'touches' in a && a.touches?.[0] ? a.touches[0].clientX : a.clientX;
+  const y0 = 'touches' in a && a.touches?.[0] ? a.touches[0].clientY : a.clientY;
+  if (typeof x0 !== 'number' || typeof y0 !== 'number') return null;
+  return { x: x0 + ev.delta.x, y: y0 + ev.delta.y };
 }
 
 /** Pieza que se explica en el panel de información según el paso. */
@@ -137,10 +152,11 @@ function itemDeTarea(tarea: string): string | null {
   return mapa[tarea] ?? (CABLES[tarea] ? tarea : null);
 }
 
-export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
+export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVista3d, control3d }: Props) {
   const libre = e.modo === 'libre';
   const [escenaLibre, setEscenaLibre] = useState<TipoEscena>('mesa');
   const [arrastrando, setArrastrando] = useState<string | null>(null);
+  const [sinWebGL, setSinWebGL] = useState(false);
   const paso = PASOS[e.paso - 1] ?? PASOS[0]!;
   const escena: TipoEscena = libre ? escenaLibre : paso.escena;
   const sensores = useSensors(
@@ -194,11 +210,27 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
       return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
     });
 
+  const en3d = vista3d && !sinWebGL && escena === 'mesa';
+
   const alSoltar = (ev: DragEndEvent) => {
     setArrastrando(null);
-    if (ev.over) dispatch({ tipo: 'soltar', fuente: String(ev.active.id), objetivo: String(ev.over.id) });
+    control3d.current?.resaltar(null, null);
+    if (!ev.over) return;
+    if (ev.over.id === ID_ESCENA_3D) {
+      // En 3D, la zona es la que está bajo el puntero al soltar
+      const p = puntoFinal(ev);
+      const zona = p ? control3d.current?.zonaEn(p.x, p.y) : null;
+      if (zona) dispatch({ tipo: 'soltar', fuente: String(ev.active.id), objetivo: zona });
+      return;
+    }
+    dispatch({ tipo: 'soltar', fuente: String(ev.active.id), objetivo: String(ev.over.id) });
   };
   const alEmpezar = (ev: DragStartEvent) => setArrastrando(String(ev.active.id));
+  const alMover = (ev: DragMoveEvent) => {
+    if (!en3d) return;
+    const p = puntoFinal(ev);
+    control3d.current?.resaltar(p?.x ?? null, p?.y ?? null);
+  };
 
   const elegido = e.seleccion;
   const fichaId = (() => {
@@ -217,7 +249,8 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
   const completo = pasoCompleto(e, e.paso);
 
   return (
-    <DndContext sensors={sensores} collisionDetection={deteccion} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragCancel={() => setArrastrando(null)}>
+    <DndContext sensors={sensores} collisionDetection={deteccion} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragMove={alMover}
+      onDragCancel={() => { setArrastrando(null); control3d.current?.resaltar(null, null); }}>
       <section className="armado">
         {!libre && (
           <ol className="progreso" aria-label="Progreso de los 15 pasos">
@@ -255,11 +288,26 @@ export function Armado({ e, dispatch, automatico, setAutomatico }: Props) {
           )}
 
           <div className="armado-centro">
-            <h2 className="armado-titulo">
-              <small>{libre ? 'Modo libre · cualquier orden' : `Paso ${paso.numero} de 15`}</small>
-              {libre ? { mesa: 'Mesa de trabajo', chasis: 'Chasis', escritorio: 'Escritorio', encendido: 'Encendido' }[escena] : paso.titulo}
-            </h2>
-            {escena === 'mesa' && (
+            <div className="armado-cabecera">
+              <h2 className="armado-titulo">
+                <small>{libre ? 'Modo libre · cualquier orden' : `Paso ${paso.numero} de 15`}</small>
+                {libre ? { mesa: 'Mesa de trabajo', chasis: 'Chasis', escritorio: 'Escritorio', encendido: 'Encendido' }[escena] : paso.titulo}
+              </h2>
+              {!sinWebGL && (
+                <div className="selector-vista" role="group" aria-label="Vista de la escena">
+                  <button className={`pestana${!vista3d ? ' activa' : ''}`} aria-pressed={!vista3d} onClick={() => setVista3d(false)}>2D</button>
+                  <button className={`pestana${vista3d ? ' activa' : ''}`} aria-pressed={vista3d} onClick={() => setVista3d(true)} data-vista="3d">3D</button>
+                </div>
+              )}
+            </div>
+            {vista3d && !sinWebGL && escena !== 'mesa' && escena !== 'encendido' && (
+              <p className="nota">Por ahora la vista 3D cubre la mesa de trabajo (pasos 1 a 5); esta escena se muestra en 2D.</p>
+            )}
+            {en3d && (
+              <Escena3D e={e} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido || !!arrastrando}
+                onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })} control={control3d} onSinWebGL={() => setSinWebGL(true)} />
+            )}
+            {escena === 'mesa' && !en3d && (
               <Escena titulo="Mesa de trabajo" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
                 onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
                 <MesaDeTrabajo e={e} />

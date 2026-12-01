@@ -63,14 +63,40 @@ Atajos útiles en la sustentación:
 - **Corregir sin reiniciar**: mientras dura su paso, los módulos de memoria, el SSD (hasta fijarlo), la GPU (hasta
   atornillarla) y el cable del monitor se pueden arrastrar otra vez a otro lugar.
 
+## Vista 3D
+
+En la pestaña Armado, el botón **2D / 3D** cambia la escena. Por ahora la vista 3D cubre la mesa de trabajo (pasos 1
+a 5): la placa sobre su caja, el socket AM5 con su palanca y placa de carga, el procesador con el triángulo dorado, las
+cuatro ranuras de memoria, las tres M.2 y el Arctic Freezer 36. Los pasos 6 a 15 se ven en 2D.
+
+- Funciona igual que el 2D: arrastrar la pieza del inventario a la zona verde, o clic en la pieza y clic en la zona.
+  Los botones (palanca, rotar, pasta...) son los mismos.
+- La cámara se mueve sola al lugar de cada paso. Se gira arrastrando y se acerca con la rueda del mouse.
+- Todo está hecho en código con three.js, sin modelos ni imágenes externas. Las medidas que vienen del documento
+  (micro-ATX, 159 mm del Freezer 36, M.2 2280) se respetan; el resto es esquema.
+- Si el computador no tiene WebGL, el simulador vuelve solo al 2D. La dirección `index.html#armado-guiado-2d` abre
+  directo en 2D.
+
+## Herramientas para agentes de IA (WebMCP)
+
+El simulador ofrece sus acciones como herramientas WebMCP (`document.modelContext`), así un agente de IA puede
+armar el PC con las mismas reglas que una persona: `ver_estado`, `ver_piezas`, `colocar`, `accion`,
+`completar_tarea`, `siguiente_paso`, `paso_anterior`, `revisar_compatibilidad`, `reiniciar`, `ir_a_pestana` y
+`enfocar_camara`. Están en `src/logic/herramientas.ts` y se registran en `src/agente.ts`.
+
+WebMCP todavía es experimental: hoy funciona en Edge o Chrome abiertos con `--enable-features=WebMCP`. En los demás
+navegadores el simulador funciona igual, sin las herramientas.
+
 ## Pruebas
 
 - `npm run test`: pruebas unitarias de la lógica (Vitest). Cubren lo que exige la sección 11 y el armado: los errores,
   las advertencias, la memoria en cualquier ranura y que "Completar automáticamente" termine los 15 pasos.
 - `node pruebas-navegador/recorrido.mjs`: arma los 15 pasos en un navegador real (Edge o Chrome sin ventana), con
-  arrastres de mouse de verdad. Con `--clic` lo hace solo con clics y con `--teclado` solo con el teclado. Antes hay
-  que correr `npm run build`. No instala nada: habla con el navegador por su protocolo de depuración. Guarda capturas
-  en `pruebas-navegador/capturas/`.
+  arrastres de mouse de verdad. Con `--clic` lo hace solo con clics y con `--teclado` solo con el teclado. Con `--3d`
+  hace los pasos 1 a 5 sobre la vista 3D (se combina con `--clic`). Antes hay que correr `npm run build`. No instala
+  nada: habla con el navegador por su protocolo de depuración. Guarda capturas en `pruebas-navegador/capturas/`.
+- `src/tests/herramientas.test.ts` prueba las herramientas WebMCP: que respeten las reglas del armado y que con ellas
+  se completen los 15 pasos.
 
 ## Arquitectura del proyecto
 
@@ -106,6 +132,9 @@ automáticas.
     por detrás) y `Bios` (POST, entrenamiento de memoria, BIOS con EXPO y "Sistema listo", dentro de un monitor);
   - `zonas.ts`, con las coordenadas de cada ranura y conector, y `Escena`, que pone encima del dibujo las zonas donde se
     sueltan las piezas. Las zonas del chasis se calculan desde las de la placa, así coinciden con el dibujo.
+- `escena3d/` tiene la vista 3D: `medidas.ts` (distribución en cm), `texturas.ts` (PCB, pines y tapete dibujados
+  en canvas), `modelos.ts` (cada pieza), `mundo.ts` (cámara, luces, zonas y animaciones según el estado del armado) y
+  `Escena3D.tsx`, que la monta en React.
 - `IconoPieza` tiene el ícono de cada pieza (inventario y fichas).
 - El resto son el inventario arrastrable, las fichas de componentes, las etiquetas de estado y los checklists.
 
@@ -129,6 +158,7 @@ Cada vista toma los datos y la lógica y los muestra. `App.tsx` tiene:
 **Herramientas.**
 - Vite + React + TypeScript en modo estricto.
 - `@dnd-kit/core` para arrastrar y soltar.
+- `three` 0.187.0 para la vista 3D (auditado antes de instalarlo: sin dependencias ni scripts de instalación).
 - `vite-plugin-singlefile` para el archivo único.
 - CSS plano con variables (`src/estilos.css`): negros, blancos y grises con volumen (sombras y degradados); el color
   solo marca estados (verde cumple, rojo incompatible, ámbar advertencia).
