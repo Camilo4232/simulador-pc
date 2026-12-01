@@ -98,6 +98,18 @@ armar el PC con las mismas reglas que una persona: `ver_estado`, `ver_piezas`, `
 WebMCP todavía es experimental: hoy funciona en Edge o Chrome abiertos con `--enable-features=WebMCP`. En los demás
 navegadores el simulador funciona igual, sin las herramientas.
 
+### Servidor MCP (para Claude Code u otro cliente MCP)
+
+`mcp/servidor.mjs` es un servidor MCP propio, sin paquetes. Abre el simulador (`dist/index.html`) en Edge o Chrome
+con WebMCP activado, y le ofrece al cliente las 11 herramientas de la página más `captura_pantalla`, que devuelve una
+imagen de la escena.
+
+- Con Claude Code, el archivo `.mcp.json` del proyecto lo registra solo; Claude Code pide permiso la primera vez.
+  También se puede registrar a mano: `claude mcp add simulador-pc -- node mcp/servidor.mjs`.
+- Antes hay que correr `npm run build`. Con `--sin-ventana` abre el navegador sin ventana.
+- `node pruebas-navegador/mcp.mjs` lo prueba de punta a punta: `initialize`, lista de herramientas, armar los dos
+  primeros pasos, captura y error ante una herramienta que no existe.
+
 ## Pruebas
 
 - `npm run test`: pruebas unitarias de la lógica (Vitest). Cubren lo que exige la sección 11 y el armado: los errores,
@@ -174,7 +186,9 @@ Cada vista toma los datos y la lógica y los muestra. `App.tsx` tiene:
 - CSS plano con variables (`src/estilos.css`): negros, blancos y grises con volumen (sombras y degradados); el color
   solo marca estados (verde cumple, rojo incompatible, ámbar advertencia).
 
-**`pruebas-navegador/`: el recorrido completo en un navegador real** (ver "Pruebas").
+**`pruebas-navegador/`: el recorrido completo en un navegador real** (ver "Pruebas"), y la prueba del servidor MCP.
+
+**`mcp/servidor.mjs`: el servidor MCP** que conecta un agente de IA con las herramientas del simulador.
 
 ## Nota sobre un dato del documento
 
