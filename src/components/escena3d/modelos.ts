@@ -4,9 +4,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
-  BOLSA, CAJA, DIMM, GROSOR_PCB, M2, PALANCA, PCIE, PLACA_CM, RANURAS_DIMM, SOCKET, SOPORTES, TAPETE,
+  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GPU, GROSOR_PCB, M2, PALANCA, PCIE, PLACA_CM, PLACA_EN_CHASIS,
+  RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE,
 } from './medidas';
-import { texturaCaja, texturaEtiqueta, texturaGrabado, texturaPcb, texturaPines, texturaTapete } from './texturas';
+import {
+  texturaCaja, texturaEtiqueta, texturaGrabado, texturaMalla, texturaPcb, texturaPines, texturaRotulo, texturaTapete,
+} from './texturas';
 
 export interface Materiales {
   metal: THREE.MeshStandardMaterial;
@@ -169,9 +172,7 @@ export function crearPlaca(m: Materiales, nombre: string): PlacaModelo {
   // Agujeros de montaje
   const aro = new THREE.TorusGeometry(0.28, 0.07, 8, 20);
   aro.rotateX(Math.PI / 2);
-  for (const [x, z] of [[-11.4, -11.3], [11.3, -11.3], [-11.4, 9.0], [11.3, 9.0], [1.9, 9.0], [-11.4, 2.0]] as const) {
-    g.add(en(new THREE.Mesh(aro, m.metal), x, 0.03, z));
-  }
+  for (const [x, z] of AGUJEROS) g.add(en(new THREE.Mesh(aro, m.metal), x, 0.03, z));
 
   // Protector de puertos traseros y disipadores de los VRM
   g.add(en(bloque(2.6, 3.4, 10.8, m.metalOscuro, 0.2), -10.9, 0, -4.4));
@@ -419,7 +420,7 @@ export function crearSsd(m: Materiales, nombre: string): THREE.Group {
 }
 
 /** Ventilador de 120 mm en el plano yz (sopla a lo largo de x). */
-function ventilador(m: Materiales, lado = 12): THREE.Group {
+export function ventilador(m: Materiales, lado = 12): THREE.Group {
   const g = new THREE.Group();
   const s = new THREE.Shape();
   s.moveTo(-lado / 2, -lado / 2);
@@ -437,14 +438,15 @@ function ventilador(m: Materiales, lado = 12): THREE.Group {
   marcoM.castShadow = true;
   g.add(marcoM);
   const rotor = new THREE.Group();
-  const cubo = new THREE.CylinderGeometry(1.9, 1.9, 2.0, 32);
+  const k = lado / 12;
+  const cubo = new THREE.CylinderGeometry(1.9 * k, 1.9 * k, 2.0, 32);
   cubo.rotateZ(Math.PI / 2);
   rotor.add(new THREE.Mesh(cubo, m.negro));
   const matAspa = new THREE.MeshStandardMaterial({ color: 0x1f2023, roughness: 0.5 });
   for (let i = 0; i < 9; i++) {
     // Aspa radial (a lo largo de z), inclinada sobre su propio eje
-    const aspa = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 3.7), matAspa);
-    aspa.position.z = 3.75;
+    const aspa = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9 * k, 3.7 * k), matAspa);
+    aspa.position.z = 3.75 * k;
     aspa.rotation.z = 0.55;
     const brazo = new THREE.Group();
     brazo.add(aspa);
@@ -492,6 +494,194 @@ export function crearDisipadorTorre(m: Materiales, alto: number, dosVentiladores
     g.add(v2);
   }
   return { grupo: g, ventilador: new THREE.Vector3(3.85, yv - 5.4, 5.4) };
+}
+
+// --- Chasis, fuente y tarjeta gráfica ------------------------------------------------------------------------------
+
+export interface ChasisModelo {
+  grupo: THREE.Group;
+  vidrio: THREE.Group;
+  separadores: THREE.Mesh[];
+  /** Tapas de los slots de expansión, de arriba hacia abajo. */
+  tapas: THREE.Object3D[];
+  ventiladores: THREE.Object3D[];
+}
+
+/** Corsair FRAME 4000D RS abierto: estructura, malla frontal y superior, 3 ventiladores RS120, bandeja con
+ *  separadores micro-ATX, pasacables, tapas de los slots, cubierta de la fuente y el panel de vidrio. */
+export function crearChasis(m: Materiales): ChasisModelo {
+  const { largo: L, alto: H, ancho: W, cubierta } = CHASIS3D;
+  const g = new THREE.Group();
+  const chapa = new THREE.MeshStandardMaterial({ color: 0x2a2d32, metalness: 0.5, roughness: 0.5 });
+  const bandejaMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.45, roughness: 0.55 });
+  const mallaTex = texturaMalla();
+  mallaTex.repeat.set(10, 10);
+  const malla = new THREE.MeshStandardMaterial({ map: mallaTex, metalness: 0.6, roughness: 0.5 });
+
+  // Piso, techo de malla, frente de malla, parte trasera y bandeja de la placa
+  g.add(en(bloque(L, 0.5, W, chapa, 0.1), 0, 0, 0));
+  g.add(en(bloque(L, 0.5, W, malla, 0.1), 0, H - 0.5, 0));
+  g.add(en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0));
+  g.add(en(bloque(0.4, H, W, chapa, 0.05), -L / 2 + 0.2, 0, 0));
+  g.add(en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15));
+  g.add(en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2));
+  // Columnas del lado abierto
+  for (const x of [-L / 2 + 0.5, L / 2 - 0.5]) g.add(en(bloque(1.0, H, 1.0, chapa, 0.2), x, 0, W / 2 - 0.5));
+  g.add(en(bloque(L, 1.0, 1.0, chapa, 0.2), 0, H - 1.0, W / 2 - 0.5));
+
+  // Tres ventiladores RS120 al frente, soplando hacia adentro (−x)
+  const ventiladores: THREE.Object3D[] = [];
+  for (const y of [12.5, 25, 37.5]) {
+    const v = ventilador(m);
+    v.position.set(L / 2 - 2.6, y, 0);
+    g.add(v);
+    ventiladores.push(v);
+  }
+
+  // Separadores micro-ATX (en los agujeros de la placa) y pasacables con goma
+  const sepGeo = new THREE.CylinderGeometry(0.32, 0.32, SEPARADOR, 6);
+  sepGeo.rotateX(Math.PI / 2);
+  const separadores = AGUJEROS.map(([x, z]) => {
+    const s = new THREE.Mesh(sepGeo, m.metal.clone());
+    s.position.set(PLACA_EN_CHASIS.x + x, PLACA_EN_CHASIS.y - z, BANDEJA_Z + SEPARADOR / 2);
+    s.castShadow = true;
+    g.add(s);
+    return s;
+  });
+  for (const y of [25, 32, 39]) {
+    const pasa = bloque(1.2, 5.0, 0.4, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.8 }), 0.55);
+    pasa.position.set(PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4, y - 2.5, BANDEJA_Z + 0.05);
+    g.add(pasa);
+  }
+
+  // Tapas de los slots de expansión (atrás), alineadas con la PCIe superior
+  const tapas: THREE.Object3D[] = [];
+  const ySlot = PLACA_EN_CHASIS.y - PCIE.zs.PCIE_SUP!;
+  for (let i = 0; i < 5; i++) {
+    const t = bloque(0.15, 1.75, 11, m.metal, 0.03);
+    t.position.set(-L / 2 + 0.55, ySlot - 1.2 - i * 2.03, BANDEJA_Z + 6.2);
+    g.add(t);
+    tapas.push(t);
+  }
+
+  // Cubierta de la fuente: techo (solo delante de la bandeja: por detrás pasan los cables) y lateral, con
+  // abertura sobre la fuente para verla
+  const fondoTecho = W / 2 - 0.5 - BANDEJA_Z;
+  g.add(en(bloque(L - 1.6, 0.4, fondoTecho, chapa, 0.08), -0.2, cubierta - 0.4, BANDEJA_Z + fondoTecho / 2));
+  const lateral = bloque(L - FUENTE.largo - 5, cubierta - 0.5, 0.35, chapa, 0.08);
+  lateral.position.set(-L / 2 + FUENTE.largo + 2.5 + (L - FUENTE.largo - 5) / 2, 0.5, W / 2 - 1.2);
+  g.add(lateral);
+  const rejilla = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), malla);
+  rejilla.position.set(lateral.position.x + 4, cubierta / 2, W / 2 - 1.0);
+  g.add(rejilla);
+
+  // Panel de vidrio templado (se retira en el paso 6 y se cierra en el 11)
+  const vidrio = new THREE.Group();
+  const cristal = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.6, H - 0.6),
+    new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  cristal.position.y = H / 2;
+  vidrio.add(cristal);
+  const marcoVidrio = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L - 0.6, H - 0.6, 0.4)), new THREE.LineBasicMaterial({ color: 0x0c0d0f }));
+  marcoVidrio.position.y = H / 2;
+  vidrio.add(marcoVidrio);
+  g.add(vidrio);
+
+  for (const o of g.children) o.receiveShadow = true;
+  return { grupo: g, vidrio, separadores, tapas, ventiladores };
+}
+
+/** Fuente ATX con el ventilador hacia abajo (rejilla en la cara inferior) y su nombre en el costado. */
+export function crearFuente(m: Materiales, nombre: string, largo: number): THREE.Group {
+  const g = new THREE.Group();
+  const caja = bloque(largo, FUENTE.alto, FUENTE.ancho, new THREE.MeshStandardMaterial({ color: 0x1a1b1e, metalness: 0.4, roughness: 0.5 }), 0.25);
+  caja.position.x = largo / 2;
+  g.add(caja);
+  const tex = texturaMalla();
+  tex.repeat.set(4, 4);
+  const rejilla = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.6, roughness: 0.5 }));
+  rejilla.rotation.x = Math.PI / 2;
+  rejilla.position.set(largo / 2, -0.01, 0);
+  g.add(rejilla);
+  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(largo * 0.8, 1.6), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombre), roughness: 0.6 }));
+  rotulo.position.set(largo / 2, FUENTE.alto / 2, FUENTE.ancho / 2 + 0.01);
+  g.add(rotulo);
+  // Salida de cables (fuente no modular)
+  g.add(en(bloque(0.3, 2.4, 3.0, m.negro, 0.1), largo + 0.1, FUENTE.alto - 3.4, 1.5));
+  return g;
+}
+
+/**
+ * Tarjeta gráfica de 197 × 120 × 40 mm. En el sistema de la placa: largo en x (soporte trasero en x0), alto en y
+ * (desde la placa hacia afuera), grosor en z (los ventiladores miran hacia +z, que en el chasis es hacia abajo).
+ * Se ubica en z = ranura.
+ */
+export function crearGpu(m: Materiales, nombre: string): THREE.Group {
+  const g = new THREE.Group();
+  const { largo, alto, grosor, x0 } = GPU;
+  const carcasa = new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.45, roughness: 0.45 });
+  // PCB y placa trasera (lado de arriba en el chasis, −z)
+  g.add(en(bloque(largo - 1.2, alto - 0.6, 0.16, new THREE.MeshStandardMaterial({ color: 0x14231a, roughness: 0.6 }), 0.03), x0 + largo / 2 + 0.4, 0.4, -0.3));
+  g.add(en(bloque(largo - 1.0, alto - 0.8, 0.25, m.metalOscuro, 0.1), x0 + largo / 2 + 0.5, 0.7, -0.65));
+  // Conector de borde que entra en la ranura
+  g.add(en(bloque(8.4, 0.9, 0.2, m.dorado, 0.02), PCIE.x0 + PCIE.largo / 2, 0.25, -0.3));
+  // Disipador y carcasa con dos ventiladores
+  const n = 46;
+  const aleta = new THREE.BoxGeometry(0.07, alto - 1.4, grosor - 1.7);
+  const radiador = new THREE.InstancedMesh(aleta, m.aluminio, n);
+  const mm = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    mm.makeTranslation(x0 + 1.6 + ((largo - 2.6) * i) / (n - 1), alto / 2, (grosor - 1.7) / 2 - 0.15);
+    radiador.setMatrixAt(i, mm);
+  }
+  radiador.castShadow = true;
+  g.add(radiador);
+  const tapa = bloque(largo - 0.6, alto - 0.2, 1.1, carcasa, 0.4);
+  tapa.position.set(x0 + largo / 2 + 0.6, 0.2, grosor - 1.4);
+  g.add(tapa);
+  for (const dx of [-4.6, 4.8]) {
+    const v = ventilador(m, 8.6);
+    const rotor = v.getObjectByName('rotor');
+    if (rotor) {
+      v.remove(rotor);
+      rotor.rotation.y = Math.PI / 2;
+      rotor.position.set(x0 + largo / 2 + 0.6 + dx, alto / 2 + 0.2, grosor - 0.7);
+      g.add(rotor);
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.18, 8, 40), carcasa);
+      aro.position.copy(rotor.position);
+      g.add(aro);
+    }
+  }
+  // Canto visible desde el lado abierto: nombre y conector de 8 pines
+  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombre), roughness: 0.6 }));
+  rotulo.rotation.x = -Math.PI / 2;
+  rotulo.position.set(x0 + 7.0, alto + 0.21, grosor / 2 - 0.4);
+  g.add(rotulo);
+  g.add(en(bloque(largo - 0.6, 0.2, grosor - 0.4, carcasa, 0.08), x0 + largo / 2 + 0.6, alto, grosor / 2 - 0.6));
+  g.add(en(bloque(2.0, 0.9, 1.0, m.negro, 0.08), x0 + largo - 3.2, alto + 0.05, 1.6 - 0.2));
+  // Soporte metálico trasero (dos slots) con las salidas de video
+  const soporte = bloque(0.12, alto + 0.6, 4.1, m.metal, 0.02);
+  soporte.position.set(x0 - 0.1, -0.3, grosor / 2 - 0.85);
+  g.add(soporte);
+  for (let i = 0; i < 4; i++) g.add(en(bloque(0.2, 0.9, 1.3, m.negro, 0.05), x0 - 0.2, 1.8 + i * 2.2, 0.6));
+  return g;
+}
+
+/** Brazo antipandeo: poste desde la cubierta de la fuente hasta el borde inferior de la tarjeta. */
+export function crearBrazo(m: Materiales, largo: number): THREE.Group {
+  const g = new THREE.Group();
+  const poste = new THREE.CylinderGeometry(0.35, 0.35, largo, 16);
+  poste.translate(0, largo / 2, 0);
+  const p = new THREE.Mesh(poste, m.metal);
+  p.castShadow = true;
+  g.add(p);
+  g.add(bloque(3, 0.4, 3, m.metalOscuro, 0.1));
+  g.add(en(bloque(2.2, 0.5, 2.2, m.negro, 0.1), 0, largo - 0.5, 0));
+  return g;
+}
+
+/** Tubo de un cable entre puntos del mundo (o de la placa), con el radio dado. */
+export function geometriaTubo(puntos: THREE.Vector3[], radio: number): THREE.TubeGeometry {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos, false, 'centripetal'), Math.max(32, puntos.length * 16), radio, 10, false);
 }
 
 /** Cable de ventilador: tubo flexible entre dos puntos (en la placa). */

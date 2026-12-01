@@ -5,17 +5,23 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { componente } from '../../data/componentes';
 import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
-import { MESA, MESA_INICIO } from '../escenas/zonas';
+import { CHASIS, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
-  ALTURA_PLACA, CAJA, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, M2, PALANCA, RANURAS_DIMM, SOCKET, ZONAS_3D,
+  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FUENTE, GPU, M2, PALANCA,
+  PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, ZONAS_3D,
 } from './medidas';
 import {
-  crearBolsa, crearCaja, crearCpu, crearDisipadorTorre, crearMateriales, crearModuloRam, crearPlaca, crearSsd, crearTapete,
-  geometriaCable, type PlacaModelo,
+  crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearFuente, crearGpu, crearMateriales,
+  crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo, type Materiales,
+  type PlacaModelo,
 } from './modelos';
+
+/** Escenas que tienen vista 3D. */
+export type Escena3DId = 'mesa' | 'chasis';
 
 export interface Vista3D {
   e: ArmadoEstado;
+  escena: Escena3DId;
   activas: string[];
   destacadas: string[];
   hayAlgoElegido: boolean;
@@ -36,7 +42,13 @@ interface Animado {
   flota: boolean;
 }
 
-const ETIQUETAS: Record<string, string> = Object.fromEntries([...MESA_INICIO, ...MESA].map((z) => [z.id, z.etiqueta]));
+const ETIQUETAS: Record<string, string> = Object.fromEntries([...MESA_INICIO, ...MESA, ...CHASIS].map((z) => [z.id, z.etiqueta]));
+/** La placa parada en el chasis: x igual, z de la placa → −y del mundo, y de la placa → +z. */
+const GIRO_CHASIS = new THREE.Euler(Math.PI / 2, 0, 0);
+const MATRIZ_PLACA_CHASIS = new THREE.Matrix4().compose(
+  new THREE.Vector3(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, PLACA_EN_CHASIS.z), new THREE.Quaternion().setFromEuler(GIRO_CHASIS), new THREE.Vector3(1, 1, 1));
+const enChasis = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(MATRIZ_PLACA_CHASIS);
+const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const VERDE = new THREE.Color(0x4cc26a);
 const BLANCO = new THREE.Color(0xffffff);
 const rad = (g: number) => (g * Math.PI) / 180;
@@ -63,6 +75,19 @@ export class Mundo {
   private readonly ssd: THREE.Group;
   private readonly disipadores: Record<string, { grupo: THREE.Group; ventilador: THREE.Vector3 }>;
   private readonly cable: THREE.Mesh;
+  private readonly m: Materiales;
+  private readonly grupoMesa = new THREE.Group();
+  private readonly grupoChasis = new THREE.Group();
+  private readonly chasis: ChasisModelo;
+  private readonly fuentes: Record<string, THREE.Group>;
+  private readonly gpu = new THREE.Group();
+  private readonly cablesChasis = new THREE.Group();
+  private claveCables = '';
+  private brazo: THREE.Group | null = null;
+  private claveBrazo = '';
+  private escenaActual: Escena3DId | null = null;
+  /** Al cambiar de escena las piezas saltan a su lugar en vez de cruzar la pantalla. */
+  private saltar = false;
   private vista: Vista3D | null = null;
   private pasoEnfocado = '';
   private sobre: string | null = null;
@@ -110,10 +135,35 @@ export class Mundo {
     this.escena.add(relleno);
 
     const m = crearMateriales();
-    this.escena.add(crearTapete(), crearCaja(componente('board').referencia), crearBolsa());
+    this.m = m;
+    this.grupoMesa.add(crearCaja(componente('board').referencia), crearBolsa());
+    this.chasis = crearChasis(m);
+    this.fuentes = {
+      psu: crearFuente(m, componente('psu').referencia, FUENTE.largo),
+      'test-psu-450': crearFuente(m, componente('test-psu-450').referencia, 14),
+    };
+    // Luz dentro del chasis (por el lado abierto), para que el interior oscuro no quede negro
+    const interior = new THREE.PointLight(0xfff1e0, 900, 0, 2);
+    interior.position.set(-2, CHASIS3D.alto * 0.62, CHASIS3D.ancho / 2 + 10);
+    this.grupoChasis.add(this.chasis.grupo, ...Object.values(this.fuentes), this.cablesChasis, interior);
+    for (const f of Object.values(this.fuentes)) f.visible = false;
+    this.escena.add(crearTapete(), this.grupoMesa, this.grupoChasis);
     this.placa = crearPlaca(m, componente('board').referencia);
     this.placaRaiz.add(this.placa.grupo);
     this.escena.add(this.placaRaiz);
+    this.gpu.add(crearGpu(m, componente('gpu').referencia.replace(/^MSI /, '').replace(/ 8G.*$/, '')));
+    const tornillos = new THREE.Group();
+    tornillos.name = 'tornillos';
+    const tornillo = new THREE.CylinderGeometry(0.28, 0.28, 0.3, 12);
+    tornillo.rotateZ(Math.PI / 2);
+    for (const z of [0.2, 2.2]) {
+      const t = new THREE.Mesh(tornillo, m.metal);
+      t.position.set(GPU.x0 - 0.3, GPU.alto + 0.1, z);
+      tornillos.add(t);
+    }
+    this.gpu.add(tornillos);
+    this.gpu.visible = false;
+    this.placaRaiz.add(this.gpu);
 
     this.cpu = {
       cpu: crearCpu(m, false, lineas(componente('cpu').referencia)),
@@ -174,7 +224,7 @@ export class Mundo {
       grupo.add(golpe, borde, relleno);
       borde.visible = relleno.visible = false;
       if (id === 'palanca') continue;
-      (z.enPlaca ? this.placaRaiz : this.escena).add(grupo);
+      ({ placa: this.placaRaiz, mesa: this.grupoMesa, chasis: this.grupoChasis, gpu: this.gpu })[z.padre].add(grupo);
       this.zonas.set(id, { id, golpe, borde, relleno });
     }
     // La palanca: su zona gira con ella
@@ -200,13 +250,29 @@ export class Mundo {
     this.vista = v;
     const { e } = v;
     const sel = e.seleccion;
-    const placaPuesta = e.piezas.caja === 'board';
     const enMano = (id: string) => sel === id;
+    const libre = e.modo === 'libre';
+    const enMesa = v.escena === 'mesa';
+    this.saltar = this.escenaActual !== v.escena;
+    this.escenaActual = v.escena;
+    this.grupoMesa.visible = enMesa;
+    this.grupoChasis.visible = !enMesa;
 
-    // Placa: sobre la caja, en la mano (flotando sobre la caja) o fuera de la escena
-    this.placaRaiz.visible = placaPuesta || enMano('board');
-    this.mover(this.placaRaiz, new THREE.Vector3(CAJA.x, placaPuesta ? ALTURA_PLACA : ALTURA_PLACA + 12, CAJA.z),
-      new THREE.Euler(placaPuesta ? 0 : -0.12, 0, placaPuesta ? 0 : 0.06), !placaPuesta, new THREE.Vector3(CAJA.x, ALTURA_PLACA + 12, CAJA.z));
+    // Placa. En la mesa: sobre la caja (también si ya pasó al chasis) o en la mano. En el chasis: sobre los
+    // separadores (en el modo libre ya está montada) o en la mano, frente al lado abierto.
+    if (enMesa) {
+      const puesta = e.piezas.caja === 'board' || e.piezas['chasis-placa'] === 'board';
+      this.placaRaiz.visible = puesta || enMano('board');
+      const alto = v3(CAJA.x, ALTURA_PLACA + 12, CAJA.z);
+      this.mover(this.placaRaiz, puesta ? v3(CAJA.x, ALTURA_PLACA, CAJA.z) : alto,
+        new THREE.Euler(puesta ? 0 : -0.12, 0, puesta ? 0 : 0.06), !puesta, alto);
+    } else {
+      const montada = libre || e.piezas['chasis-placa'] === 'board';
+      this.placaRaiz.visible = montada || enMano('board');
+      const mano = v3(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, PLACA_EN_CHASIS.z + 16);
+      this.mover(this.placaRaiz, montada ? v3(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, PLACA_EN_CHASIS.z) : mano, GIRO_CHASIS, !montada, mano);
+    }
+    const placaPuesta = this.placaRaiz.visible && !enMano('board');
 
     // Socket: palanca y placa de carga
     this.placa.palanca.userData.angulo = e.palancaArriba ? 1.75 : 0;
@@ -280,6 +346,17 @@ export class Mundo {
       this.cable.geometry = geometriaCable(new THREE.Vector3(SOCKET.x, 0.78, SOCKET.z).add(dis.ventilador), conector);
     }
 
+    // Tarjeta gráfica (en la placa): en su ranura o en la mano, frente a la ranura superior
+    const ranuraGpu = e.piezas.PCIE_SUP ? 'PCIE_SUP' : e.piezas.PCIE_INF ? 'PCIE_INF' : null;
+    const manoGpu = enMano('gpu') && !ranuraGpu;
+    this.gpu.visible = !!ranuraGpu || manoGpu;
+    const zGpu = PCIE.zs[ranuraGpu ?? 'PCIE_SUP']!;
+    this.mover(this.gpu, v3(0, ranuraGpu ? 0 : 14, zGpu), new THREE.Euler(0, 0, 0), manoGpu, v3(0, 14, zGpu));
+    const tornillos = this.gpu.getObjectByName('tornillos');
+    if (tornillos) tornillos.visible = !!e.flags.tornillos;
+
+    if (!enMesa) this.actualizarChasis(v, ranuraGpu);
+
     // Zonas: destacadas en verde; las demás activas, tenues mientras hay algo en la mano
     for (const z of this.zonas.values()) {
       const activa = v.activas.includes(z.id);
@@ -291,20 +368,132 @@ export class Mundo {
     }
     this.actualizarEtiquetas();
 
-    // Cámara: enfoque del paso cuando cambia
-    const clave = `${e.modo}-${e.modo === 'libre' ? 0 : e.paso}`;
+    // Cámara: enfoque del paso (o de la escena, en el modo libre) cuando cambia
+    const clave = `${e.modo}-${libre ? 0 : e.paso}-${v.escena}`;
     if (clave !== this.pasoEnfocado) {
       this.pasoEnfocado = clave;
-      this.enfocar(e.modo === 'libre' ? 'todo' : ENFOQUE_DEL_PASO[e.paso] ?? 'todo', !anterior);
+      const enfoque = libre ? (enMesa ? 'todo' : 'chasis') : ENFOQUE_DEL_PASO[e.paso] ?? (enMesa ? 'todo' : 'chasis');
+      this.enfocar(enfoque, !anterior || this.saltar);
     }
+    this.saltar = false;
+  }
+
+  /** Chasis: panel de vidrio, separadores, tapas, fuente, brazo antipandeo y cables. */
+  private actualizarChasis(v: Vista3D, ranuraGpu: string | null) {
+    const { e } = v;
+    const libre = e.modo === 'libre';
+    const { ancho: W, cubierta } = CHASIS3D;
+
+    // Vidrio: puesto al principio y al cerrar; retirado mientras se arma
+    const vidrioPuesto = !!e.flags.cerrar || (!libre && !e.flags.paneles);
+    this.chasis.vidrio.visible = vidrioPuesto;
+    this.mover(this.chasis.vidrio, v3(0, 0, W / 2 + 0.25), new THREE.Euler(0, 0, 0), false, v3(0, 0, W / 2 + 14));
+
+    for (const s of this.chasis.separadores) (s.material as THREE.MeshStandardMaterial).color.set(e.flags.separadores ? 0xd6b25a : 0xc3c8ce);
+    this.chasis.tapas.forEach((t, i) => {
+      t.visible = !(e.flags.tapas && i < 2);
+    });
+
+    // Fuente: en su espacio de la cubierta, o en la mano frente al chasis
+    for (const [id, f] of Object.entries(this.fuentes)) {
+      const puesta = e.piezas['chasis-fuente'] === id;
+      const mano = e.seleccion === id && !puesta;
+      f.visible = puesta || mano;
+      const fuera = v3(FUENTE.x + 4, 6, W / 2 + 14);
+      this.mover(f, puesta ? v3(FUENTE.x, 0.8, 0) : fuera, new THREE.Euler(0, 0, 0), mano, fuera);
+    }
+
+    // Brazo antipandeo: de la cubierta al borde inferior de la tarjeta, cerca del frente
+    const claveBrazo = ranuraGpu && e.flags.brazo ? ranuraGpu : '';
+    if (claveBrazo !== this.claveBrazo) {
+      this.claveBrazo = claveBrazo;
+      if (this.brazo) this.grupoChasis.remove(this.brazo);
+      this.brazo = null;
+      if (ranuraGpu) {
+        const abajo = enChasis(0, 0, PCIE.zs[ranuraGpu]! + GPU.grosor);
+        const brazo = crearBrazo(this.m, abajo.y - cubierta);
+        const punta = enChasis(GPU.x0 + GPU.largo - 3, GPU.alto / 2, 0);
+        brazo.position.set(punta.x, cubierta, punta.z);
+        this.grupoChasis.add(brazo);
+        this.brazo = brazo;
+      }
+    }
+
+    this.dibujarCables(e);
+  }
+
+  /** Cables de la fuente y del panel frontal: sueltos, o pasados por detrás de la bandeja después de "Organizar". */
+  private dibujarCables(e: ArmadoEstado) {
+    const ordenados = !!e.flags.organizar;
+    const fuente = e.piezas['chasis-fuente'];
+    const ranuraGpu = e.piezas.PCIE_SUP ? 'PCIE_SUP' : e.piezas.PCIE_INF ? 'PCIE_INF' : null;
+    const clave = JSON.stringify([e.cables, ordenados, fuente, ranuraGpu]);
+    if (clave === this.claveCables) return;
+    this.claveCables = clave;
+    for (const c of [...this.cablesChasis.children]) {
+      this.cablesChasis.remove(c);
+      (c as THREE.Mesh).geometry.dispose();
+    }
+    const { largo: L, alto: H, ancho: W } = CHASIS3D;
+    const detras = BANDEJA_Z - 1.1;
+    const pasacables = PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4;
+    const largoFuente = fuente === 'test-psu-450' ? 14 : FUENTE.largo;
+    const salida = v3(FUENTE.x + largoFuente + 0.4, 0.8 + FUENTE.alto - 2.2, 1.5);
+    const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.75 });
+    const gris = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6 });
+    const tubo = (puntos: THREE.Vector3[], radio: number, mat = negro) => {
+      const t = new THREE.Mesh(geometriaTubo(puntos, radio), mat);
+      t.castShadow = true;
+      this.cablesChasis.add(t);
+    };
+
+    // Sueltos: salen por el lado abierto de la fuente y cruzan por delante de la placa
+    const fuera = (dz: number) => v3(salida.x - 1.5, salida.y, W / 2 - 1.5 - dz);
+    // Ordenados: bajan detrás de la bandeja y salen por los pasacables junto al conector
+    const atras = v3(salida.x - 2, salida.y, detras);
+    if (fuente && e.cables['cable-24']) {
+      const fin = enChasis(11.0, 1.4, -3.6);
+      tubo(ordenados
+        ? [salida, atras, v3(pasacables, 24, detras), v3(pasacables, 34, detras), v3(pasacables, 34, BANDEJA_Z + 1.4), fin.clone().add(v3(1.6, 0, 0.6)), fin]
+        : [salida, fuera(0), v3(salida.x + 4, 17, 10), v3(0, 28, 11), fin.clone().add(v3(-1, -2, 4)), fin], 0.55);
+    }
+    if (fuente && e.cables['cable-eps']) {
+      const fin = enChasis(-10.4, 1.4, -11.25);
+      tubo(ordenados
+        ? [salida, atras, v3(-L / 2 + 2.6, 20, detras), v3(-L / 2 + 2.6, H - 2.4, detras), v3(-L / 2 + 3.2, H - 2.4, BANDEJA_Z + 1.2), fin.clone().add(v3(0, 0.8, 0.6)), fin]
+        : [salida, fuera(1), v3(-8, 18, 10), v3(-12, 36, 9), fin.clone().add(v3(1, 1, 3)), fin], 0.32);
+    }
+    if (fuente && ranuraGpu && e.cables['cable-pcie8']) {
+      const fin = enChasis(GPU.x0 + GPU.largo - 3.2, GPU.alto + 0.6, PCIE.zs[ranuraGpu]! + 1.4);
+      tubo(ordenados
+        ? [salida, atras, v3(pasacables, 14, detras), v3(pasacables, 18, BANDEJA_Z + 1.2), fin.clone().add(v3(0.5, -3, 1.2)), fin]
+        : [salida, fuera(2), v3(salida.x + 5, 14, 9), v3(fin.x - 4, fin.y + 3, fin.z + 4), fin], 0.32);
+    }
+    // Panel frontal (arriba, al frente) → cabezales del borde inferior de la placa
+    const frente = v3(L / 2 - 3, H - 4, W / 2 - 4);
+    const cabezales: Record<string, number> = { AUDIO: -9.4, USBC: -6.8, USB3: -3.9, PANEL: 1.7, CHA_FAN: -1.1 };
+    (['cable-power', 'cable-usb3', 'cable-usbc', 'cable-audio', 'cable-fans'] as const).forEach((k, i) => {
+      const destino = e.cables[k];
+      if (!destino || cabezales[destino] === undefined) return;
+      const fin = enChasis(cabezales[destino]!, 0.9, 11.6);
+      const inicio = k === 'cable-fans' ? v3(L / 2 - 4, 25, -2) : frente.clone().add(v3(0, -i * 0.4, 0));
+      tubo(ordenados
+        ? [inicio, v3(L / 2 - 4.5, inicio.y, detras), v3(L / 2 - 4.5, 13.5, detras), v3(fin.x, 13.5, detras), v3(fin.x, 15, BANDEJA_Z + 1.2), fin.clone().add(v3(0, -1, 0.4)), fin]
+        : [inicio, v3(fin.x + 6, 30 - i, 9 + i * 0.6), fin.clone().add(v3(0, -2.5, 2.5)), fin], k === 'cable-fans' ? 0.16 : 0.13, k === 'cable-power' ? gris : negro);
+    });
   }
 
   /** Fija el destino de una pieza; si estaba oculta, aparece desde `desde` (la mano). */
   private mover(obj: THREE.Object3D, pos: THREE.Vector3, rot: THREE.Euler, flota: boolean, desde?: THREE.Vector3) {
     const nuevo = !this.animados.has(obj);
     const aparece = obj.visible && !obj.userData.estabaVisible;
-    if (nuevo || aparece) obj.position.copy(aparece && desde ? desde : pos);
-    if (nuevo) obj.rotation.copy(rot);
+    if (this.saltar) {
+      obj.position.copy(pos);
+      obj.rotation.copy(rot);
+    } else {
+      if (nuevo || aparece) obj.position.copy(aparece && desde ? desde : pos);
+      if (nuevo) obj.rotation.copy(rot);
+    }
     obj.userData.estabaVisible = obj.visible;
     this.animados.set(obj, { obj, pos, rot, flota });
   }
@@ -317,9 +506,16 @@ export class Mundo {
     if (!f) return false;
     const zona = this.zonas.get(f.zona);
     if (!zona) return false;
+    // El centro se toma con las piezas ya en su lugar final (no a mitad de una animación)
+    for (const an of this.animados.values()) {
+      an.obj.position.copy(an.pos);
+      an.obj.quaternion.setFromEuler(an.rot);
+    }
     this.escena.updateMatrixWorld(true);
-    const centro = zona.golpe.getWorldPosition(new THREE.Vector3());
+    const centro = f.centro ? new THREE.Vector3(...f.centro) : zona.golpe.getWorldPosition(new THREE.Vector3());
     if (id === 'todo' || id === 'caja' || id === 'bolsa') centro.set(4, 2, 1);
+    // En el chasis, una zona de la placa se mira de frente (la placa está parada), no desde arriba
+    if (!ENFOQUES[id] && this.escenaActual === 'chasis') f.desde = [0.1, 0.2, 1];
     const dir = new THREE.Vector3(...f.desde).normalize();
     const pos = centro.clone().addScaledVector(dir, f.distancia);
     if (inmediato) {

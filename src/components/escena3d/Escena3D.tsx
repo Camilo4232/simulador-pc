@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import type { ArmadoEstado } from '../../logic/armado';
-import type { Mundo } from './mundo';
+import type { Escena3DId, Mundo } from './mundo';
 
 /** Lo que el resto de la app puede pedirle a la vista 3D. */
 export interface ControlEscena3D {
@@ -13,6 +13,7 @@ export interface ControlEscena3D {
 
 interface Props {
   e: ArmadoEstado;
+  escena: Escena3DId;
   activas: string[];
   destacadas: string[];
   hayAlgoElegido: boolean;
@@ -25,7 +26,7 @@ interface Props {
 /** Id del área que recibe lo que se arrastra desde el inventario hacia la vista 3D. */
 export const ID_ESCENA_3D = 'escena-3d';
 
-export function Escena3D({ e, activas, destacadas, hayAlgoElegido, onZona, control, onSinWebGL }: Props) {
+export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZona, control, onSinWebGL }: Props) {
   const lienzo = useRef<HTMLDivElement>(null);
   const capa = useRef<HTMLDivElement>(null);
   const mundo = useRef<Mundo | null>(null);
@@ -70,8 +71,8 @@ export function Escena3D({ e, activas, destacadas, hayAlgoElegido, onZona, contr
   }, []);
 
   useEffect(() => {
-    mundo.current?.actualizar({ e, activas, destacadas, hayAlgoElegido });
-  }, [e, activas, destacadas, hayAlgoElegido, listo]);
+    mundo.current?.actualizar({ e, escena, activas, destacadas, hayAlgoElegido });
+  }, [e, escena, activas, destacadas, hayAlgoElegido, listo]);
 
   return (
     <div className="escena-3d" ref={setNodeRef}>

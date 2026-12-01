@@ -210,7 +210,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
       return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
     });
 
-  const en3d = vista3d && !sinWebGL && escena === 'mesa';
+  const en3d = vista3d && !sinWebGL && (escena === 'mesa' || escena === 'chasis');
 
   const alSoltar = (ev: DragEndEvent) => {
     setArrastrando(null);
@@ -300,11 +300,11 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
                 </div>
               )}
             </div>
-            {vista3d && !sinWebGL && escena !== 'mesa' && escena !== 'encendido' && (
-              <p className="nota">Por ahora la vista 3D cubre la mesa de trabajo (pasos 1 a 5); esta escena se muestra en 2D.</p>
+            {vista3d && !sinWebGL && escena === 'escritorio' && (
+              <p className="nota">Por ahora la vista 3D cubre la mesa de trabajo y el chasis (pasos 1 a 11); el escritorio se muestra en 2D.</p>
             )}
-            {en3d && (
-              <Escena3D e={e} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido || !!arrastrando}
+            {en3d && (escena === 'mesa' || escena === 'chasis') && (
+              <Escena3D e={e} escena={escena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido || !!arrastrando}
                 onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })} control={control3d} onSinWebGL={() => setSinWebGL(true)} />
             )}
             {escena === 'mesa' && !en3d && (
@@ -313,7 +313,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
                 <MesaDeTrabajo e={e} />
               </Escena>
             )}
-            {escena === 'chasis' && (
+            {escena === 'chasis' && !en3d && (
               <Escena titulo="Chasis (vista lateral)" zonas={zonasEscena} activas={activas} destacadas={destacadas} hayAlgoElegido={!!elegido}
                 onZona={(id) => dispatch({ tipo: 'zona', objetivo: id })}>
                 <Chasis e={e} libre={libre} />
