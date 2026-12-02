@@ -304,9 +304,11 @@ export function crearGpu(m: Materiales): THREE.Group {
     normalMap: grano.normal, normalScale: new THREE.Vector2(0.45, 0.45), roughnessMap: grano.rugosidad,
   });
   const plasticoInterior = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.7, metalness: 0.05 });
+  // Placa trasera: metal con pintura en polvo gris oscuro. La pintura se comporta como plástico (poco metálica); muy
+  // metálica se veía negra con esta luz.
   const metalNegro = new THREE.MeshStandardMaterial({
-    color: 0x222428, roughness: 1, metalness: 0.6,
-    normalMap: grano.normal, normalScale: new THREE.Vector2(0.25, 0.25), roughnessMap: grano.rugosidad,
+    color: 0x2c2f34, roughness: 1, metalness: 0.2,
+    normalMap: grano.normal, normalScale: new THREE.Vector2(0.4, 0.4), roughnessMap: grano.rugosidad,
   });
   const aluminio = new THREE.MeshStandardMaterial({ color: 0x8f959b, metalness: 0.85, roughness: 1.3, roughnessMap: mapaCepillado(3) });
   const niquel = new THREE.MeshStandardMaterial({ color: 0xd2d5d9, metalness: 1, roughness: 0.22 });
