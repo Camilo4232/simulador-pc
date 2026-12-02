@@ -953,6 +953,36 @@ select {
   padding: 2px;
 }
 
+/* Sobre la vista 3D el recuadro de arrastre se esconde (tapaba la zona de destino) y queda un ícono pequeño al lado
+   del puntero */
+.arrastre-en-3d .arrastre {
+  visibility: hidden;
+}
+
+.arrastre-en-3d,
+.arrastre-en-3d * {
+  cursor: crosshair !important;
+}
+
+.arrastre-mini {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #eceff2;
+  box-shadow: 0 0 0 2px #4cc26a, 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.arrastre-mini[hidden] {
+  display: none;
+}
+
 /* Escena: dibujo SVG con zonas encima */
 .escena {
   position: relative;
@@ -1080,6 +1110,44 @@ select {
   padding: 0.15em 0.6em;
   border-radius: 999px;
   pointer-events: none;
+}
+
+.escena-3d-opcion {
+  position: absolute;
+  top: 0.6em;
+  right: 0.6em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 600;
+  color: #e6e8ea;
+  background: rgba(17, 18, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 0.3em 0.8em 0.3em 0.4em;
+  cursor: pointer;
+}
+
+.escena-3d-opcion:hover {
+  background: rgba(17, 18, 20, 0.9);
+}
+
+.escena-3d-opcion-marca {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  font-size: 0.9em;
+}
+
+.escena-3d-opcion.activa .escena-3d-opcion-marca {
+  background: #4cc26a;
+  border-color: #4cc26a;
+  color: #10241a;
 }
 
 .escena-3d-cargando {

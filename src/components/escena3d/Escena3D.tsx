@@ -6,6 +6,8 @@ import type { Escena3DId, Mundo } from './mundo';
 
 /** Lo que el resto de la app puede pedirle a la vista 3D. */
 export interface ControlEscena3D {
+  /** Si un punto de la pantalla cae dentro de la vista 3D. */
+  dentro: (x: number, y: number) => boolean;
   zonaEn: (x: number, y: number) => string | null;
   resaltar: (x: number | null, y: number | null) => void;
   enfocar: (zona: string) => boolean;
@@ -36,6 +38,25 @@ export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZon
   const alZona = useRef(onZona);
   const [listo, setListo] = useState(false);
   const [pantallaDom, setPantallaDom] = useState<HTMLDivElement | null>(null);
+  // "Ver a través": la cara de la torre que mira hacia la cámara se vuelve transparente (no pasa en la realidad, pero
+  // ayuda a ver por dentro). Se recuerda entre visitas.
+  const [aTraves, setATraves] = useState(() => {
+    try {
+      return localStorage.getItem('simulador-ver-a-traves') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const cambiarATraves = () => {
+    setATraves((v) => {
+      try {
+        localStorage.setItem('simulador-ver-a-traves', v ? '0' : '1');
+      } catch {
+        // sin almacenamiento: no se recuerda
+      }
+      return !v;
+    });
+  };
   const { setNodeRef } = useDroppable({ id: ID_ESCENA_3D });
   alZona.current = onZona;
 
@@ -54,6 +75,10 @@ export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZon
         }
         mundo.current = creado;
         control.current = {
+          dentro: (x, y) => {
+            const r = lienzo.current?.getBoundingClientRect();
+            return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+          },
           zonaEn: (x, y) => creado?.zonaEn(x, y) ?? null,
           resaltar: (x, y) => creado?.resaltar(x, y),
           enfocar: (z) => creado?.enfocar(z) ?? false,
@@ -79,12 +104,23 @@ export function Escena3D({ e, escena, activas, destacadas, hayAlgoElegido, onZon
     mundo.current?.actualizar({ e, escena, activas, destacadas, hayAlgoElegido });
   }, [e, escena, activas, destacadas, hayAlgoElegido, listo]);
 
+  useEffect(() => {
+    mundo.current?.ponerRayosX(aTraves);
+  }, [aTraves, listo]);
+
   return (
     <div className="escena-3d" ref={setNodeRef}>
       <div className="escena-3d-lienzo" ref={lienzo} />
       <div className="escena-3d-etiquetas" ref={capa} aria-hidden="true" />
       {!listo && <p className="escena-3d-cargando">Cargando la vista 3D…</p>}
       <p className="escena-3d-ayuda">Arrastra para girar · rueda para acercar · clic en la zona verde</p>
+      {listo && escena !== 'mesa' && (
+        <button type="button" className={`escena-3d-opcion${aTraves ? ' activa' : ''}`} aria-pressed={aTraves} onClick={cambiarATraves}
+          title="La cara de la torre que mira hacia ti se vuelve transparente">
+          <span className="escena-3d-opcion-marca" aria-hidden="true">{aTraves ? '✓' : ''}</span>
+          Ver a través de la torre
+        </button>
+      )}
       {pantallaDom && pantalla ? createPortal(pantalla, pantallaDom) : null}
     </div>
   );

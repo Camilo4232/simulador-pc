@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext, DragOverlay, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent,
@@ -7,7 +7,7 @@ import { Escena3D, ID_ESCENA_3D, type ControlEscena3D } from '../components/esce
 import { PASOS, CHECKLIST_MONITOR, CHECKLIST_WINDOWS, type Escena as TipoEscena } from '../data/pasos';
 import { componente, type IdComponente, type IdDiseno } from '../data/componentes';
 import {
-  CABLES, MODULOS_RAM, RANURAS_M2, RANURAS_RAM, TAREAS, pasoCompleto, reubicable, siguienteAccionAutomatica, siguienteTarea,
+  CABLES, CABLES_ESCRITORIO, MODULOS_RAM, RANURAS_M2, RANURAS_RAM, TAREAS, pasoCompleto, reubicable, siguienteAccionAutomatica, siguienteTarea,
   tareasDelPaso, type Accion, type ArmadoEstado,
 } from '../logic/armado';
 import { Inventario, type ItemInventario } from '../components/Inventario';
@@ -62,6 +62,7 @@ const TEXTO_BOTON: Record<string, string> = {
   'soportes-freezer': 'Instalar los soportes del Freezer 36', pasta: 'Aplicar pasta térmica', paneles: 'Retirar los paneles',
   separadores: 'Verificar los separadores', tapas: 'Retirar las tapas de los slots', tornillos: 'Atornillar la tarjeta',
   brazo: 'Ajustar el brazo antipandeo', organizar: 'Organizar cables', cerrar: 'Cerrar paneles', encender: 'Botón de encendido',
+  'ordenar-escritorio': 'Ordenar cables del escritorio',
 };
 
 /** Qué tareas resuelve cada botón (para habilitarlo en el modo guiado). */
@@ -106,7 +107,8 @@ function itemsDeEscena(escena: TipoEscena, e: ArmadoEstado): ItemInventario[] {
     }
   } else if (escena === 'chasis') {
     items = [
-      { ...pieza('board', 'Placa armada (con CPU, RAM, SSD y disipador)') },
+      // En el chasis, la placa cuenta como puesta solo cuando está montada (sobre su caja todavía falta)
+      { ...pieza('board', 'Placa armada (con CPU, RAM, SSD y disipador)'), puesto: e.piezas['chasis-placa'] === 'board' },
       pieza('psu'), pieza('gpu'), cable('cable-24'), cable('cable-eps'), cable('cable-power'), cable('cable-usb3'),
       cable('cable-usbc'), cable('cable-audio'), cable('cable-fans'), cable('cable-pcie8'),
     ];
@@ -203,17 +205,36 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
     destacadas = sig ? sig.zonas : [];
   }
 
-  const botones = libre
-    ? ACCIONES_ESCENA[escena]
-    : ACCIONES_ESCENA[escena].filter((b) => {
-      const ts = TAREAS_BOTON[b] ?? [b];
-      return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
-    });
-
   const en3d = vista3d && !sinWebGL;
+  // Con todo conectado en el escritorio, la vista 3D ofrece ordenar esos cables (opcional; el 2D no los dibuja así)
+  const ordenarEscritorio = en3d && (escena === 'escritorio' || escena === 'encendido')
+    && CABLES_ESCRITORIO.every((c) => e.cables[c]) && !e.flags['ordenar-escritorio'];
+  const botones = [
+    ...(ordenarEscritorio ? ['ordenar-escritorio'] : []),
+    ...(libre
+      ? ACCIONES_ESCENA[escena]
+      : ACCIONES_ESCENA[escena].filter((b) => {
+        const ts = TAREAS_BOTON[b] ?? [b];
+        return ts.some((t) => tareasDelPaso(e.paso).some((x) => x.id === t && !x.hecha(e)));
+      })),
+  ];
+
+  // Dentro de la vista 3D, el recuadro con el nombre de la pieza tapa justo donde se va a soltar: se esconde y queda
+  // solo un ícono pequeño, corrido abajo a la derecha del puntero.
+  const mini = useRef<HTMLDivElement>(null);
+  const marcarEn3d = (p: { x: number; y: number } | null) => {
+    const dentro = !!p && en3d && !!control3d.current?.dentro(p.x, p.y);
+    document.body.classList.toggle('arrastre-en-3d', dentro);
+    if (mini.current) {
+      mini.current.hidden = !dentro;
+      if (dentro && p) mini.current.style.transform = `translate(${p.x + 16}px, ${p.y + 18}px)`;
+    }
+  };
+  useEffect(() => () => document.body.classList.remove('arrastre-en-3d'), []);
 
   const alSoltar = (ev: DragEndEvent) => {
     setArrastrando(null);
+    marcarEn3d(null);
     control3d.current?.resaltar(null, null);
     if (!ev.over) return;
     if (ev.over.id === ID_ESCENA_3D) {
@@ -229,6 +250,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
   const alMover = (ev: DragMoveEvent) => {
     if (!en3d) return;
     const p = puntoFinal(ev);
+    marcarEn3d(p);
     control3d.current?.resaltar(p?.x ?? null, p?.y ?? null);
   };
 
@@ -250,7 +272,7 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
 
   return (
     <DndContext sensors={sensores} collisionDetection={deteccion} onDragEnd={alSoltar} onDragStart={alEmpezar} onDragMove={alMover}
-      onDragCancel={() => { setArrastrando(null); control3d.current?.resaltar(null, null); }}>
+      onDragCancel={() => { setArrastrando(null); marcarEn3d(null); control3d.current?.resaltar(null, null); }}>
       <section className="armado">
         {!libre && (
           <ol className="progreso" aria-label="Progreso de los 15 pasos">
@@ -412,6 +434,9 @@ export function Armado({ e, dispatch, automatico, setAutomatico, vista3d, setVis
           </div>
         ) : null}
       </DragOverlay>
+      <div ref={mini} className="arrastre-mini" hidden aria-hidden="true">
+        {arrastrando && <IconoPieza id={arrastrando} tam={22} />}
+      </div>
     </DndContext>
   );
 }

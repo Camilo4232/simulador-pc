@@ -8,7 +8,7 @@ import { componente } from '../../data/componentes';
 import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
-  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FUENTE, GPU, M2, MONITOR,
+  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO, FUENTE, GPU, M2, MONITOR,
   PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
@@ -58,6 +58,18 @@ const VERDE = new THREE.Color(0x4cc26a);
 const BLANCO = new THREE.Color(0xffffff);
 const rad = (g: number) => (g * Math.PI) / 180;
 
+/** Para un cable ordenado: agrega puntos junto a cada esquina, así la curva sigue las rectas y dobla corto. */
+function conEsquinas(ps: THREE.Vector3[], r = 1.2): THREE.Vector3[] {
+  const out = [ps[0]!];
+  for (let i = 1; i < ps.length - 1; i++) {
+    const [a, b, c] = [ps[i - 1]!, ps[i]!, ps[i + 1]!];
+    out.push(b.clone().add(a.clone().sub(b).setLength(Math.min(r, a.distanceTo(b) / 2))));
+    out.push(b.clone().add(c.clone().sub(b).setLength(Math.min(r, c.distanceTo(b) / 2))));
+  }
+  out.push(ps[ps.length - 1]!);
+  return out;
+}
+
 function lineas(referencia: string): string[] {
   const [marca, ...resto] = referencia.split(' ');
   return [marca ?? '', resto.join(' ')];
@@ -104,6 +116,8 @@ export class Mundo {
   private readonly lucesRam: THREE.MeshStandardMaterial[] = [];
   private readonly texUps: { encendida: THREE.Texture; apagada: THREE.Texture };
   private encendido = false;
+  /** "Ver a través": la cara de la torre que mira hacia la cámara se vuelve transparente. */
+  private rayosX = true;
   private escenaActual: Escena3DId | null = null;
   /** Al cambiar de escena las piezas saltan a su lugar en vez de cruzar la pantalla. */
   private saltar = false;
@@ -240,7 +254,7 @@ export class Mundo {
     this.controles.enableDamping = true;
     this.controles.dampingFactor = 0.08;
     this.controles.minDistance = 8;
-    this.controles.maxDistance = 140;
+    this.controles.maxDistance = 200;
     this.controles.maxPolarAngle = rad(84);
     this.controles.addEventListener('start', () => {
       this.transicion = null;
@@ -501,7 +515,8 @@ export class Mundo {
     const led = this.chasis.grupo.getObjectByName('led-encendido') as THREE.Mesh | undefined;
     if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0x4cc26a : 0x000000);
 
-    const clave = JSON.stringify([e.cables['cable-monitor'], e.cables.tablet, e.cables.combo, e.cables['cable-torre'], e.piezas.PCIE_SUP, e.piezas.PCIE_INF]);
+    const ordenados = !!e.flags['ordenar-escritorio'];
+    const clave = JSON.stringify([e.cables['cable-monitor'], e.cables.tablet, e.cables.combo, e.cables['cable-torre'], e.piezas.PCIE_SUP, e.piezas.PCIE_INF, ordenados]);
     if (clave === this.claveEscritorio) return;
     this.claveEscritorio = clave;
     for (const c of [...this.cablesEscritorio.children]) {
@@ -517,34 +532,55 @@ export class Mundo {
     const punto = (zona: string) => this.zonas.get(zona)?.golpe.getWorldPosition(new THREE.Vector3()) ?? null;
     const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.7 });
     const tubo = (puntos: THREE.Vector3[], radio: number) => {
-      const t = new THREE.Mesh(geometriaTubo(puntos, radio), negro);
+      const t = new THREE.Mesh(geometriaTubo(ordenados ? conEsquinas(puntos) : puntos, radio), negro);
       t.castShadow = true;
       this.cablesEscritorio.add(t);
     };
-    const detrasTorre = (p: THREE.Vector3, dz = 6) => v3(p.x, p.y, p.z + dz);
+    // Los puertos de la torre miran hacia la pared (−z): "salir del puerto" es ir hacia −z
+    const fuera = (p: THREE.Vector3, dz: number) => v3(p.x, p.y, p.z - dz);
+    // Ordenados: bajan derecho, van juntos por el borde de atrás del escritorio y suben derecho a su conector
+    const F = FONDO_ESCRITORIO;
 
     const mon = e.cables['cable-monitor'];
     const finMon = mon ? punto(mon) : null;
     if (finMon) {
       const ini = this.escritorio.entradaMonitor;
-      tubo([ini, v3(ini.x + 2, 4, ini.z - 4), v3(ini.x + 30, 1, ini.z), v3(finMon.x - 4, 1.5, finMon.z + 10), detrasTorre(finMon, 4), finMon], 0.35);
+      tubo(ordenados
+        // Baja por detrás del monitor, pasa sobre su base y sigue por el borde del escritorio
+        ? [ini, fuera(ini, 2), v3(ini.x, 1.7, ini.z - 2), v3(ini.x, 1.7, -31), v3(ini.x, 0.5, -32.5), v3(ini.x, 0.5, F), v3(finMon.x, 0.5, F),
+          v3(finMon.x, 0.5, finMon.z - 2.5), fuera(finMon, 2.5), finMon]
+        : [ini, v3(ini.x + 2, 5, ini.z - 6), v3(ini.x + 24, 0.6, -36), v3(finMon.x - 5, 0.8, finMon.z - 5), v3(finMon.x - 1, finMon.y - 9, finMon.z - 5), fuera(finMon, 2.5), finMon], 0.35);
     }
     const usb = punto('USB_TORRE');
     if (usb && e.cables.tablet) {
       const ini = this.escritorio.salidaTableta;
-      tubo([ini, v3(ini.x + 10, 0.6, ini.z + 6), v3(usb.x - 6, 0.8, usb.z + 18), detrasTorre(usb, 5), usb], 0.2);
+      const x = usb.x - 0.8;
+      tubo(ordenados
+        ? [ini, v3(ini.x, 0.5, F + 0.9), v3(x, 0.5, F + 0.9), v3(x, 0.5, usb.z - 3), v3(x, usb.y, usb.z - 3), usb]
+        : [ini, v3(ini.x + 3, 0.6, ini.z - 10), v3(-22, 0.7, -35), v3(usb.x - 8, 0.8, usb.z - 5), v3(usb.x - 1, usb.y - 9, usb.z - 5), fuera(usb, 2.5), usb], 0.2);
     }
     if (usb && e.cables.combo) {
       // Receptor del teclado y mouse: un USB corto enchufado en el panel trasero
       const r = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5 }));
-      r.position.copy(usb).add(v3(0.9, -0.8, 0.9));
+      r.position.copy(usb).add(v3(0.8, -0.9, -0.9));
       this.cablesEscritorio.add(r);
     }
     if (e.cables['cable-torre']) {
       // Cable de poder: del enchufe de la fuente (atrás, abajo) a la UPS
       const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, 0.8 + FUENTE.alto - 3.1, -3.5));
       const toma = this.escritorio.tomaUps;
-      tubo([enchufe, v3(enchufe.x, 2, enchufe.z + 8), v3(20, 1, 26), v3(toma.x + 10, 1, toma.z - 6), v3(toma.x, toma.y - 6, toma.z - 3), toma], 0.45);
+      tubo(ordenados
+        ? [enchufe, fuera(enchufe, 2.5), v3(enchufe.x, 0.5, enchufe.z - 2.5), v3(enchufe.x, 0.5, F + 1.8), v3(toma.x, 0.5, F + 1.8), v3(toma.x, 0.5, toma.z - 2.5), fuera(toma, 2.5), toma]
+        : [enchufe, v3(enchufe.x, 2, enchufe.z - 7), v3(20, 1, -40), v3(toma.x + 10, 1, toma.z - 9), v3(toma.x, toma.y - 6, toma.z - 4), toma], 0.45);
+    }
+    if (ordenados) {
+      // Amarres de velcro sobre el haz de cables
+      const velcro = new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.8 });
+      for (const x of [-20, 10, 38]) {
+        const amarre = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 3.4), velcro);
+        amarre.position.set(x, 0.7, F + 0.9);
+        this.cablesEscritorio.add(amarre);
+      }
     }
   }
 
@@ -681,6 +717,11 @@ export class Mundo {
     return mejor;
   }
 
+  /** Activa o apaga "ver a través" de la torre. */
+  ponerRayosX(v: boolean) {
+    this.rayosX = v;
+  }
+
   /** Resalta la zona bajo el puntero mientras se arrastra una pieza del inventario. */
   resaltar(x: number | null, y: number | null) {
     this.marcarSobre(x === null || y === null ? null : this.zonaEn(x, y));
@@ -794,6 +835,20 @@ export class Mundo {
     for (const o of [this.placa.palanca, this.placa.placaCarga, ...Object.values(this.placa.pestillos).flat()]) {
       o.rotation.x += (((o.userData.angulo as number | undefined) ?? 0) - o.rotation.x) * a;
     }
+    // Ver a través: se aclara cada cara de la torre que la cámara mira desde afuera y casi de frente
+    if (this.grupoChasis.visible) {
+      const cam = this.grupoChasis.worldToLocal(this.camara.position.clone());
+      for (const c of this.chasis.caras) {
+        const d = cam.clone().sub(c.centro);
+        const frente = d.dot(c.normal);
+        const objetivo = this.rayosX && frente > 0 && frente / d.length() > 0.35 ? 0.1 : 1;
+        for (const mat of c.mats) {
+          mat.opacity += (objetivo - mat.opacity) * a;
+          mat.depthWrite = mat.opacity > 0.97;
+        }
+      }
+    }
+
     const pulso = 0.16 + 0.12 * (0.5 + 0.5 * Math.sin(t * 4));
     for (const z of this.zonas.values()) if (z.relleno.visible) (z.relleno.material as THREE.MeshBasicMaterial).opacity = pulso;
 

@@ -250,7 +250,10 @@ export type Accion =
 /** Acciones de un clic (botones o zonas sin pieza). */
 export const ACCIONES_SIMPLES = ['palanca', 'rotar-cpu', 'm2-disipador-fuera', 'm2-plastico', 'm2-fijar', 'soportes-plastico',
   'soportes-freezer', 'pasta', 'paneles', 'separadores', 'tapas', 'tornillos', 'brazo', 'organizar', 'cerrar', 'encender',
-  'post', 'expo', 'guardar'];
+  'post', 'expo', 'guardar', 'ordenar-escritorio'];
+
+/** Lo que se conecta en el escritorio. Con todo conectado se pueden ordenar sus cables (opcional, no es una tarea). */
+export const CABLES_ESCRITORIO = ['cable-monitor', 'tablet', 'combo', 'cable-torre'];
 
 function con(e: ArmadoEstado, cambio: Partial<ArmadoEstado>): ArmadoEstado {
   return { ...e, ...cambio };
@@ -450,6 +453,7 @@ const TEXTO_ACCION: Record<string, string> = {
   expo: 'EXPO activado: DDR5-6000, relación UCLK:MCLK 1:1.',
   guardar: 'Configuración guardada. Sistema listo.',
   post: 'POST completado y memoria entrenada.',
+  'ordenar-escritorio': 'Cables del escritorio ordenados: van juntos por el borde de atrás, con amarres de velcro.',
 };
 
 function hacer(e: ArmadoEstado, id: string): ArmadoEstado {
@@ -472,6 +476,9 @@ function hacer(e: ArmadoEstado, id: string): ArmadoEstado {
   const turno = fueraDeTurno(e, tarea);
   if (turno) return error(e, turno);
   if (id === 'm2-fijar' && !RANURAS_M2.some((r) => e.piezas[r])) return error(e, 'Primero inserta el SSD.');
+  if (id === 'ordenar-escritorio' && !CABLES_ESCRITORIO.every((c) => e.cables[c])) {
+    return error(e, 'Primero conecta el monitor, la tableta, el receptor del teclado y la torre a la UPS.');
+  }
   if (id === 'encender') return encender(e);
   if (id === 'expo' && !e.flags.post) return error(e, 'Espera a que termine el POST.');
   if (id === 'guardar' && !libre && !e.flags.expo) return error(e, 'Activa EXPO antes de guardar.');

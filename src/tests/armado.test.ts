@@ -177,6 +177,19 @@ describe('Volver a un paso deshace lo hecho desde ese paso', () => {
   });
 });
 
+describe('Ordenar los cables del escritorio (opcional)', () => {
+  it('solo se puede con todo conectado, y no cambia las tareas del paso', () => {
+    let e = hastaPaso(12);
+    expect(reducir(e, { tipo: 'hacer', id: 'ordenar-escritorio' }).mensaje?.tipo).toBe('error');
+    e = aplicar(e, { tipo: 'soltar', fuente: 'cable-monitor', objetivo: 'GPU_DP' }, { tipo: 'soltar', fuente: 'tablet', objetivo: 'USB_TORRE' },
+      { tipo: 'soltar', fuente: 'combo', objetivo: 'USB_TORRE' }, { tipo: 'soltar', fuente: 'cable-torre', objetivo: 'UPS' },
+      { tipo: 'hacer', id: 'ordenar-escritorio' });
+    expect(e.flags['ordenar-escritorio']).toBe(true);
+    expect(e.mensaje?.tipo).toBe('exito');
+    expect(reducir(e, { tipo: 'hacer', id: 'encender' }).flags.encendido).toBe(true);
+  });
+});
+
 describe('Modo libre', () => {
   it('la CPU de prueba se instala y la regla 1 queda incompatible; no deja encender', () => {
     let e = aplicar(estadoInicial('libre'), { tipo: 'hacer', id: 'palanca' }, { tipo: 'soltar', fuente: 'test-cpu-intel', objetivo: 'socket' });

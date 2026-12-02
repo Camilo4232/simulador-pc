@@ -52,8 +52,11 @@ export const PUERTOS_TRASEROS = {
 };
 
 // --- Escritorio (paso 12) y encendido (13 a 15) -------------------------------------------------------------------
-// El escritorio es el piso (y = 0). La torre es el mismo chasis, girada para mostrar su parte trasera a la cámara.
-export const TORRE_ESCRITORIO = { x: 56, z: -14, giro: Math.PI / 2 };
+// El escritorio es el piso (y = 0). La torre es el mismo chasis, puesta como en un escritorio real: el frente hacia el
+// usuario (+z), el lado de vidrio hacia el monitor (−x) y los puertos atrás, contra la pared (−z).
+export const TORRE_ESCRITORIO = { x: 56, z: -14, giro: -Math.PI / 2 };
+/** Borde trasero del escritorio: por ahí van los cables ordenados. */
+export const FONDO_ESCRITORIO = -42.5;
 /** ASUS ProArt PA278QGV: 27" en 16:9 (pantalla de 59,8 × 33,6 cm, por la diagonal de 27"). */
 export const MONITOR = { x: -4, z: -22, ancho: 59.8, alto: 33.6, centroY: 31 };
 export const UPS3D = { x: -62, z: -8, ancho: 15, alto: 23, fondo: 36 };
@@ -111,8 +114,8 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   frontal: { zona: 'chasis-placa', distancia: 72, desde: [0.3, 0.12, 1], centro: [2, 20, 0] },
   // Paso 10: centrado en la tarjeta (ranura superior), un poco desde el frente para ver su canto y el brazo
   gpu: { zona: 'PCIE_SUP', distancia: 82, desde: [0.3, 0.28, 1], centro: [-10, 26, -3] },
-  // Paso 12: el escritorio entero, con la parte trasera de la torre a la derecha
-  escritorio: { zona: 'UPS', distancia: 240, desde: [0.1, 0.45, 1], centro: [8, 20, -8] },
+  // Paso 12: el escritorio desde atrás y a la derecha, para ver los puertos traseros de la torre, el monitor y la UPS
+  escritorio: { zona: 'UPS', distancia: 178, desde: [0.22, 0.55, -1], centro: [2, 14, -22] },
   // Pasos 13 a 15: de frente al monitor, con la pantalla llenando el cuadro
   monitor: { zona: 'UPS', distancia: 74, desde: [0, 0.06, 1], centro: [MONITOR.x, MONITOR.centroY, MONITOR.z] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },

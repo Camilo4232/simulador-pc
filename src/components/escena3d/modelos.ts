@@ -473,9 +473,9 @@ export function crearDisipadorTorre(m: Materiales, alto: number, dosVentiladores
   const tubo = new THREE.CylinderGeometry(0.3, 0.3, alturaTorre + 1.2, 14);
   tubo.translate(0, (alturaTorre + 1.2) / 2 + 0.6, 0);
   for (let i = 0; i < 4; i++) g.add(en(new THREE.Mesh(tubo, m.cobre), 0, 0, -1.35 + i * 0.9));
-  // Torre de aletas
-  const n = 44;
-  const aleta = new THREE.BoxGeometry(5.0, 0.07, 12.4);
+  // Torre de aletas (el Freezer 36 tiene 59 aletas de 0,4 mm; con sus dos ventiladores mide 126 × 104 × 159 mm)
+  const n = dosVentiladores ? 59 : 44;
+  const aleta = new THREE.BoxGeometry(5.0, 0.05, 12.4);
   const torre = new THREE.InstancedMesh(aleta, m.aluminio, n);
   const mm = new THREE.Matrix4();
   for (let i = 0; i < n; i++) {
@@ -500,8 +500,17 @@ export function crearDisipadorTorre(m: Materiales, alto: number, dosVentiladores
 
 // --- Chasis, fuente y tarjeta gráfica ------------------------------------------------------------------------------
 
+/** Cara del chasis que se vuelve transparente cuando mira hacia la cámara (opción "ver a través"). */
+export interface CaraChasis {
+  mats: THREE.MeshStandardMaterial[];
+  /** Centro y normal hacia afuera, en el sistema del chasis. */
+  centro: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
 export interface ChasisModelo {
   grupo: THREE.Group;
+  caras: CaraChasis[];
   vidrio: THREE.Group;
   separadores: THREE.Mesh[];
   /** Tapas de los slots de expansión, de arriba hacia abajo. */
@@ -520,13 +529,30 @@ export function crearChasis(m: Materiales): ChasisModelo {
   mallaTex.repeat.set(10, 10);
   const malla = new THREE.MeshStandardMaterial({ map: mallaTex, metalness: 0.6, roughness: 0.5 });
 
+  // Caras que se aclaran al mirarlas de frente: cada una con su propio material (siempre "transparent", para no
+  // recompilar el sombreador al cambiar la opacidad)
+  const caras: CaraChasis[] = [];
+  const cara = (mallas: THREE.Mesh[], centro: THREE.Vector3, normal: THREE.Vector3) => {
+    const mats = mallas.map((x) => {
+      const mat = (x.material as THREE.MeshStandardMaterial).clone();
+      mat.transparent = true;
+      x.material = mat;
+      return mat;
+    });
+    caras.push({ mats, centro, normal });
+  };
+
   // Piso, techo de malla, frente de malla, parte trasera y bandeja de la placa
   g.add(en(bloque(L, 0.5, W, chapa, 0.1), 0, 0, 0));
-  g.add(en(bloque(L, 0.5, W, malla, 0.1), 0, H - 0.5, 0));
-  g.add(en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0));
-  g.add(panelTrasero(chapa, m));
-  g.add(en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15));
-  g.add(en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2));
+  const techo = en(bloque(L, 0.5, W, malla, 0.1), 0, H - 0.5, 0);
+  const frente = en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0);
+  const bandeja = en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15);
+  const ladoCerrado = en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2);
+  g.add(techo, frente, panelTrasero(chapa, m), bandeja, ladoCerrado);
+  cara([techo], new THREE.Vector3(0, H, 0), new THREE.Vector3(0, 1, 0));
+  cara([frente], new THREE.Vector3(L / 2, H / 2, 0), new THREE.Vector3(1, 0, 0));
+  // Desde el lado cerrado se ve a través del panel y de la bandeja
+  cara([ladoCerrado, bandeja], new THREE.Vector3(0, H / 2, -W / 2), new THREE.Vector3(0, 0, -1));
   // Columnas del lado abierto
   for (const x of [-L / 2 + 0.5, L / 2 - 0.5]) g.add(en(bloque(1.0, H, 1.0, chapa, 0.2), x, 0, W / 2 - 0.5));
   g.add(en(bloque(L, 1.0, 1.0, chapa, 0.2), 0, H - 1.0, W / 2 - 0.5));
@@ -576,6 +602,7 @@ export function crearChasis(m: Materiales): ChasisModelo {
   const rejilla = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), malla);
   rejilla.position.set(lateral.position.x + 4, cubierta / 2, W / 2 - 1.0);
   g.add(rejilla);
+  cara([lateral, rejilla], new THREE.Vector3(0, cubierta / 2, W / 2), new THREE.Vector3(0, 0, 1));
 
   // Panel de vidrio templado (se retira en el paso 6 y se cierra en el 11)
   const vidrio = new THREE.Group();
@@ -598,7 +625,7 @@ export function crearChasis(m: Materiales): ChasisModelo {
   g.add(led);
 
   for (const o of g.children) o.receiveShadow = true;
-  return { grupo: g, vidrio, separadores, tapas, ventiladores };
+  return { grupo: g, caras, vidrio, separadores, tapas, ventiladores };
 }
 
 /** Panel trasero con sus aberturas (puertos de la placa, slots de expansión y fuente) y el panel de puertos. */
