@@ -841,11 +841,14 @@ export class Mundo {
       for (const c of this.chasis.caras) {
         const d = cam.clone().sub(c.centro);
         const frente = d.dot(c.normal);
-        const objetivo = this.rayosX && frente > 0 && frente / d.length() > 0.35 ? 0.1 : 1;
+        // Queda como vidrio ahumado con su contorno (no desaparece del todo: así la torre no se ve cortada)
+        const objetivo = this.rayosX && frente > 0 && frente / d.length() > 0.35 ? 0.28 : 1;
         for (const mat of c.mats) {
           mat.opacity += (objetivo - mat.opacity) * a;
           mat.depthWrite = mat.opacity > 0.97;
         }
+        const aclarado = (1 - (c.mats[0]?.opacity ?? 1)) / 0.72;
+        for (const b of c.bordes) b.opacity = 0.85 * aclarado;
       }
     }
 

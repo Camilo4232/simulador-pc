@@ -503,6 +503,8 @@ export function crearDisipadorTorre(m: Materiales, alto: number, dosVentiladores
 /** Cara del chasis que se vuelve transparente cuando mira hacia la cámara (opción "ver a través"). */
 export interface CaraChasis {
   mats: THREE.MeshStandardMaterial[];
+  /** Contorno de la cara: aparece al aclararla, para que la torre no se vea cortada. */
+  bordes: THREE.LineBasicMaterial[];
   /** Centro y normal hacia afuera, en el sistema del chasis. */
   centro: THREE.Vector3;
   normal: THREE.Vector3;
@@ -539,7 +541,15 @@ export function crearChasis(m: Materiales): ChasisModelo {
       x.material = mat;
       return mat;
     });
-    caras.push({ mats, centro, normal });
+    // Contorno recto de la primera malla (la cara de afuera), como el marco de un vidrio ahumado
+    const malla = mallas[0]!;
+    malla.geometry.computeBoundingBox();
+    const caja = malla.geometry.boundingBox!;
+    const geo = new THREE.BoxGeometry(...caja.getSize(new THREE.Vector3()).toArray());
+    geo.translate(...caja.getCenter(new THREE.Vector3()).toArray());
+    const borde = new THREE.LineBasicMaterial({ color: 0x9aa1a9, transparent: true, opacity: 0, depthWrite: false });
+    malla.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), borde));
+    caras.push({ mats, bordes: [borde], centro, normal });
   };
 
   // Piso, techo de malla, frente de malla, parte trasera y bandeja de la placa
