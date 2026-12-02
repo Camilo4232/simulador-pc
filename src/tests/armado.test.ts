@@ -1,7 +1,7 @@
 // Pruebas del simulador de armado (sección 6) y de "Completar automáticamente".
 import { describe, expect, it } from 'vitest';
 import {
-  estadoInicial, reducir, siguienteAccionAutomatica, pasoCompleto, pasosCompletos, montajeDe, TAREAS,
+  estadoInicial, reducir, siguienteAccionAutomatica, pasoCompleto, pasosCompletos, montajeDe, modulosPuestos, TAREAS,
   type Accion, type ArmadoEstado,
 } from '../logic/armado';
 import { evaluar } from '../logic/compatibilidad';
@@ -137,6 +137,43 @@ describe('Advertencias y errores del armado', () => {
     expect(e.flags.encendido).toBe(true);
     expect(e.mensaje?.tipo).toBe('advertencia');
     expect(e.mensaje?.texto).toContain('gráficos integrados');
+  });
+});
+
+describe('Volver a un paso deshace lo hecho desde ese paso', () => {
+  it('"Paso anterior" desde el 4 deja el paso 3 como empezaba: sin memorias, con la CPU puesta', () => {
+    let e = aplicar(hastaPaso(4), { tipo: 'hacer', id: 'm2-disipador-fuera' });
+    expect(e.flags['m2-disipador-fuera']).toBe(true);
+    e = reducir(e, { tipo: 'anterior' });
+    expect(e.paso).toBe(3);
+    expect(modulosPuestos(e)).toBe(0);
+    expect(e.flags['m2-disipador-fuera']).toBeUndefined();
+    expect(e.piezas.socket).toBe('cpu');
+    expect(pasoCompleto(e, 2)).toBe(true);
+    expect(pasoCompleto(e, 3)).toBe(false);
+    // Para seguir hay que repetir el paso 3
+    expect(reducir(e, { tipo: 'siguiente' }).paso).toBe(3);
+  });
+
+  it('saltar al paso 2 desde el 8 devuelve la placa a la mesa y saca la CPU', () => {
+    const e = reducir(hastaPaso(8), { tipo: 'irPaso', paso: 2 });
+    expect(e.paso).toBe(2);
+    expect(e.piezas).toEqual({ caja: 'board' });
+    expect(e.palancaArriba).toBe(false);
+    expect(e.cpuRotacion).toBe(270);
+  });
+
+  it('volver del paso 13 al 12 desconecta los periféricos y apaga el equipo', () => {
+    const e = reducir(hastaPaso(13), { tipo: 'anterior' });
+    expect(e.paso).toBe(12);
+    expect(e.flags.encendido).toBeUndefined();
+    expect(e.cables['cable-monitor']).toBeUndefined();
+    expect(e.cables['cable-24']).toBe('ATX24');
+  });
+
+  it('después de deshacer, el armado se puede completar otra vez hasta el final', () => {
+    const e = completar(reducir(hastaPaso(9), { tipo: 'irPaso', paso: 5 }));
+    expect(pasosCompletos(e)).toBe(15);
   });
 });
 

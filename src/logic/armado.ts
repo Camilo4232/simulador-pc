@@ -33,6 +33,11 @@ export interface ArmadoEstado {
   seleccion: string | null;
   mensaje: Mensaje | null;
   checks: string[];
+  /**
+   * Modo guiado: cómo estaba el armado al empezar cada paso. Al volver a un paso se restaura esa foto, así se deshace
+   * lo hecho desde ese paso (no solo se cambia el número).
+   */
+  inicios?: Record<number, ArmadoEstado>;
 }
 
 // --- Fuentes (lo que se arrastra o se selecciona) y objetivos (zonas) -------------------------------------------
@@ -198,12 +203,36 @@ export function montajeDe(e: ArmadoEstado): Montaje {
 // --- Estado inicial y acciones ------------------------------------------------------------------------------------
 
 export function estadoInicial(modo: Modo): ArmadoEstado {
-  return {
+  const e: ArmadoEstado = {
     // En el modo libre la placa ya está sobre su caja (se arma en cualquier orden).
     modo, paso: 1, piezas: modo === 'libre' ? { caja: 'board' } : {}, cables: {}, flags: {}, palancaArriba: false,
     // El procesador llega girado: hay que rotarlo una vez para alinear el triángulo dorado.
     cpuRotacion: 270, seleccion: null, mensaje: null, checks: [],
   };
+  return modo === 'guiado' ? conInicio(e) : e;
+}
+
+/** Guarda cómo empieza el paso actual (sin las fotos anteriores, sin mensaje ni selección). */
+function conInicio(e: ArmadoEstado): ArmadoEstado {
+  const { inicios, ...foto } = e;
+  return { ...e, inicios: { ...inicios, [e.paso]: { ...foto, seleccion: null, mensaje: null } } };
+}
+
+/**
+ * Cambia de paso. Hacia adelante guarda cómo empieza el paso nuevo. Hacia atrás, en el modo guiado, vuelve a como
+ * empezaba ese paso: se deshace lo hecho desde ahí y hay que repetirlo.
+ */
+function irA(e: ArmadoEstado, paso: number): ArmadoEstado {
+  const destino = Math.max(1, Math.min(PASOS.length, paso));
+  if (e.modo !== 'guiado' || destino === e.paso) return con(e, { paso: destino, seleccion: null, mensaje: null });
+  if (destino > e.paso) return conInicio(con(e, { paso: destino, seleccion: null, mensaje: null }));
+  const inicios = e.inicios ?? {};
+  // La foto de ese paso (o la más cercana antes de él, si se llegó saltando)
+  const clave = Object.keys(inicios).map(Number).filter((k) => k <= destino).sort((a, b) => b - a)[0];
+  const base = clave !== undefined ? inicios[clave]! : estadoInicial('guiado');
+  const quedan = Object.fromEntries(Object.entries(inicios).filter(([k]) => Number(k) <= destino));
+  return conInicio({ ...base, paso: destino, inicios: quedan, seleccion: null,
+    mensaje: { tipo: 'info', texto: `Volviste al paso ${destino}: se deshizo lo que se había hecho desde ese paso.` } });
 }
 
 export type Accion =
@@ -468,9 +497,11 @@ export function puedeEncender(e: ArmadoEstado): { ok: boolean; motivo?: string; 
 function encender(e: ArmadoEstado): ArmadoEstado {
   const p = puedeEncender(e);
   if (!p.ok) return error(e, p.motivo ?? 'No se puede encender todavía.');
-  return con(e, { flags: { ...e.flags, encendido: true }, seleccion: null, paso: e.modo === 'guiado' ? 13 : e.paso,
+  const encendida = con(e, { flags: { ...e.flags, encendido: true }, seleccion: null, paso: e.modo === 'guiado' ? 13 : e.paso,
     mensaje: p.aviso ? { tipo: 'advertencia', texto: `Advertencia antes de continuar: ${p.aviso}` }
       : { tipo: 'exito', texto: 'Encendiendo. El primer arranque con DDR5 puede tardar unos minutos por el entrenamiento de memoria: no se debe apagar.' } });
+  // Encender pasa al paso 13: se guarda cómo empieza, para poder volver a él
+  return encendida.paso !== e.paso ? { ...conInicio(encendida), mensaje: encendida.mensaje } : encendida;
 }
 
 export function reducir(e: ArmadoEstado, a: Accion): ArmadoEstado {
@@ -492,15 +523,15 @@ export function reducir(e: ArmadoEstado, a: Accion): ArmadoEstado {
       return con(e, { checks });
     }
     case 'irPaso':
-      return con(e, { paso: Math.max(1, Math.min(PASOS.length, a.paso)), seleccion: null, mensaje: null });
+      return irA(e, a.paso);
     case 'siguiente':
       if (e.modo === 'guiado' && !pasoCompleto(e, e.paso)) {
         const t = siguienteTarea(e);
         return con(e, { mensaje: { tipo: 'info', texto: `Para seguir, completa el paso: ${t?.texto.toLowerCase() ?? ''}.` } });
       }
-      return con(e, { paso: Math.min(PASOS.length, e.paso + 1), seleccion: null, mensaje: null });
+      return irA(e, e.paso + 1);
     case 'anterior':
-      return con(e, { paso: Math.max(1, e.paso - 1), seleccion: null, mensaje: null });
+      return irA(e, e.paso - 1);
     case 'reiniciar':
       return estadoInicial(a.modo ?? e.modo);
   }

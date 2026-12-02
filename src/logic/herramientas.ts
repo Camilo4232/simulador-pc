@@ -130,7 +130,7 @@ export const HERRAMIENTAS: Herramienta[] = [
   },
   {
     name: 'paso_anterior',
-    description: 'Vuelve al paso anterior.',
+    description: 'Vuelve al paso anterior y deshace lo hecho desde ese paso (en el modo guiado hay que repetirlo).',
     inputSchema: sinEntrada,
     soloLectura: false,
     ejecutar: (ctx) => resultado(ctx.despachar({ tipo: 'anterior' })),
