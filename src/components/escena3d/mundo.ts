@@ -12,10 +12,11 @@ import {
   PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
-  crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente, crearGpu,
+  crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente,
   crearMateriales, crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
   type EscritorioModelo, type Materiales, type PlacaModelo,
 } from './modelos';
+import { crearGpu } from './gpu';
 import { texturaRotulo } from './texturas';
 
 /** Escenas que tienen vista 3D (todas las del armado). */
@@ -190,14 +191,14 @@ export class Mundo {
     this.placa = crearPlaca(m, componente('board').referencia);
     this.placaRaiz.add(this.placa.grupo);
     this.torre.add(this.placaRaiz);
-    this.gpu.add(crearGpu(m, componente('gpu').referencia.replace(/^MSI /, '').replace(/ 8G.*$/, '')));
+    this.gpu.add(crearGpu(m));
+    // Un tornillo por slot, sobre la pestaña del soporte
     const tornillos = new THREE.Group();
     tornillos.name = 'tornillos';
     const tornillo = new THREE.CylinderGeometry(0.28, 0.28, 0.3, 12);
-    tornillo.rotateZ(Math.PI / 2);
-    for (const z of [0.2, 2.2]) {
+    for (const z of [0.75, 2.75]) {
       const t = new THREE.Mesh(tornillo, m.metal);
-      t.position.set(GPU.x0 - 0.3, GPU.alto + 0.1, z);
+      t.position.set(GPU.x0 - 0.3, GPU.soporte + 0.15, z);
       tornillos.add(t);
     }
     this.gpu.add(tornillos);
@@ -626,7 +627,7 @@ export class Mundo {
         : [salida, fuera(1), v3(-8, 18, 10), v3(-12, 36, 9), fin.clone().add(v3(1, 1, 3)), fin], 0.32);
     }
     if (fuente && ranuraGpu && e.cables['cable-pcie8']) {
-      const fin = enChasis(GPU.x0 + GPU.largo - 3.2, GPU.alto + 0.6, PCIE.zs[ranuraGpu]! + 1.4);
+      const fin = enChasis(GPU.x0 + GPU.conector8, GPU.alto + 0.3, PCIE.zs[ranuraGpu]! + 0.6);
       tubo(ordenados
         ? [salida, atras, v3(pasacables, 14, detras), v3(pasacables, 18, BANDEJA_Z + 1.2), fin.clone().add(v3(0.5, -3, 1.2)), fin]
         : [salida, fuera(2), v3(salida.x + 5, 14, 9), v3(fin.x - 4, fin.y + 3, fin.z + 4), fin], 0.32);

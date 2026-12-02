@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
-  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GPU, GROSOR_PCB, M2, MONITOR, PALANCA, PCIE, PLACA_CM,
+  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GROSOR_PCB, M2, MONITOR, PALANCA, PCIE, PLACA_CM,
   PLACA_EN_CHASIS, PUERTOS_TRASEROS, RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE, UPS3D,
 } from './medidas';
 import {
@@ -796,61 +796,7 @@ export function crearEscritorio(m: Materiales, nombres: { monitor: string; ups: 
   };
 }
 
-/**
- * Tarjeta gráfica de 197 × 120 × 40 mm. En el sistema de la placa: largo en x (soporte trasero en x0), alto en y
- * (desde la placa hacia afuera), grosor en z (los ventiladores miran hacia +z, que en el chasis es hacia abajo).
- * Se ubica en z = ranura.
- */
-export function crearGpu(m: Materiales, nombre: string): THREE.Group {
-  const g = new THREE.Group();
-  const { largo, alto, grosor, x0 } = GPU;
-  const carcasa = new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.45, roughness: 0.45 });
-  // PCB y placa trasera (lado de arriba en el chasis, −z)
-  g.add(en(bloque(largo - 1.2, alto - 0.6, 0.16, new THREE.MeshStandardMaterial({ color: 0x14231a, roughness: 0.6 }), 0.03), x0 + largo / 2 + 0.4, 0.4, -0.3));
-  g.add(en(bloque(largo - 1.0, alto - 0.8, 0.25, m.metalOscuro, 0.1), x0 + largo / 2 + 0.5, 0.7, -0.65));
-  // Conector de borde que entra en la ranura
-  g.add(en(bloque(8.4, 0.9, 0.2, m.dorado, 0.02), PCIE.x0 + PCIE.largo / 2, 0.25, -0.3));
-  // Disipador y carcasa con dos ventiladores
-  const n = 46;
-  const aleta = new THREE.BoxGeometry(0.07, alto - 1.4, grosor - 1.7);
-  const radiador = new THREE.InstancedMesh(aleta, m.aluminio, n);
-  const mm = new THREE.Matrix4();
-  for (let i = 0; i < n; i++) {
-    mm.makeTranslation(x0 + 1.6 + ((largo - 2.6) * i) / (n - 1), alto / 2, (grosor - 1.7) / 2 - 0.15);
-    radiador.setMatrixAt(i, mm);
-  }
-  radiador.castShadow = true;
-  g.add(radiador);
-  const tapa = bloque(largo - 0.6, alto - 0.2, 1.1, carcasa, 0.4);
-  tapa.position.set(x0 + largo / 2 + 0.6, 0.2, grosor - 1.4);
-  g.add(tapa);
-  for (const dx of [-4.6, 4.8]) {
-    const v = ventilador(m, 8.6);
-    const rotor = v.getObjectByName('rotor');
-    if (rotor) {
-      v.remove(rotor);
-      rotor.rotation.y = Math.PI / 2;
-      rotor.position.set(x0 + largo / 2 + 0.6 + dx, alto / 2 + 0.2, grosor - 0.7);
-      g.add(rotor);
-      const aro = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.18, 8, 40), carcasa);
-      aro.position.copy(rotor.position);
-      g.add(aro);
-    }
-  }
-  // Canto visible desde el lado abierto: nombre y conector de 8 pines
-  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombre), roughness: 0.6 }));
-  rotulo.rotation.x = -Math.PI / 2;
-  rotulo.position.set(x0 + 7.0, alto + 0.21, grosor / 2 - 0.4);
-  g.add(rotulo);
-  g.add(en(bloque(largo - 0.6, 0.2, grosor - 0.4, carcasa, 0.08), x0 + largo / 2 + 0.6, alto, grosor / 2 - 0.6));
-  g.add(en(bloque(2.0, 0.9, 1.0, m.negro, 0.08), x0 + largo - 3.2, alto + 0.05, 1.6 - 0.2));
-  // Soporte metálico trasero (dos slots) con las salidas de video
-  const soporte = bloque(0.12, alto + 0.6, 4.1, m.metal, 0.02);
-  soporte.position.set(x0 - 0.1, -0.3, grosor / 2 - 0.85);
-  g.add(soporte);
-  for (let i = 0; i < 4; i++) g.add(en(bloque(0.2, 0.9, 1.3, m.negro, 0.05), x0 - 0.2, 1.8 + i * 2.2, 0.6));
-  return g;
-}
+// La tarjeta gráfica está en gpu.ts.
 
 /** Brazo antipandeo: poste desde la cubierta de la fuente hasta el borde inferior de la tarjeta. */
 export function crearBrazo(m: Materiales, largo: number): THREE.Group {

@@ -40,8 +40,10 @@ export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 2 + PLACA_CM / 2, y: C
 /** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta. */
 export const FUENTE = { largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8 };
 /** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y.
- *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. */
-export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -13.6 };
+ *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. Medidas sobre las fotos de
+ *  MSI: el conector de 8 pines está a 12,9 cm del soporte y la pestaña del tornillo a 10,9 cm de alto (la tarjeta es
+ *  más alta que el soporte). */
+export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -13.6, conector8: 12.9, soporte: 10.9 };
 /** Posición de los agujeros de montaje de la placa (y de los separadores del chasis). */
 export const AGUJEROS: [number, number][] = [[-11.4, -11.3], [11.3, -11.3], [-11.4, 9.0], [11.3, 9.0], [1.9, 9.0], [-11.4, 2.0]];
 
@@ -83,7 +85,7 @@ export const ZONAS_3D: Record<string, Caja3D> = {
   bolsa: enMesa(BOLSA.x, 0.5, BOLSA.z, BOLSA.ancho, 1, BOLSA.fondo),
   'chasis-placa': enChasis(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, BANDEJA_Z + 0.9, PLACA_CM, PLACA_CM, 1.6),
   'chasis-fuente': enChasis(FUENTE.x + FUENTE.largo / 2, FUENTE.alto / 2 + 0.8, 0, FUENTE.largo, FUENTE.alto, FUENTE.ancho),
-  GPU8: en('gpu')(GPU.x0 + GPU.largo - 3.2, GPU.alto + 0.4, 1.6, 2.6, 1.4, 1.8),
+  GPU8: en('gpu')(GPU.x0 + GPU.conector8, GPU.alto + 0.4, 0.6, 2.6, 1.4, 1.6),
   // Escritorio: salidas de la GPU, panel trasero de la placa, UPS y botón de encendido (arriba, al frente)
   GPU_DP: en('gpu')(GPU.x0 - 0.45, 4.6, 0.6, 0.9, 7.0, 1.6),
   PLACA_VIDEO: enChasis(-CHASIS3D.largo / 2 - 0.3, PUERTOS_TRASEROS.yMax - 2.6, PLACA_EN_CHASIS.z + 1.7, 0.8, 2.4, 2.4),

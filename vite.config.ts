@@ -7,6 +7,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   base: './',
   plugins: [react(), viteSingleFile()],
-  build: { assetsInlineLimit: 100000000, cssCodeSplit: false },
+  // Los comentarios legales (/*! ... */) quedan en el build: ahí va la licencia MIT de lo adaptado de PC Anatomy
+  build: { assetsInlineLimit: 100000000, cssCodeSplit: false, rolldownOptions: { output: { comments: { legal: true } } } },
   test: { environment: 'node', include: ['src/tests/**/*.test.ts'] },
 });

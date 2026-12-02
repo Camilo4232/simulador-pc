@@ -1,6 +1,6 @@
 // Capturas de vistas 3D para revisar a ojo (escritorio de frente y de atras, cables ordenados, chasis con y sin
 // "ver a traves", arrastre sobre el 3D y volver de paso). Uso, despues de npm run build:
-//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio]
+//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -90,6 +90,29 @@ async function abrir(hash) {
 try {
   await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+
+  if (process.argv.includes('--gpu')) {
+    // Tarjeta gráfica ya instalada (paso 11 con los cables ordenados), de cerca: desde el vidrio, desde abajo
+    // (ventiladores) y desde arriba (canto con el conector de 8 pines)
+    await abrir('armado-guiado-11');
+    await clic('[data-accion="organizar"]');
+    await esperar(800);
+    await js(`window.__escena3d.enfocar('gpu')`);
+    await esperar(1400);
+    const r = await js(`(() => { const b = document.querySelector('.escena-3d').getBoundingClientRect(); return { x: b.x + b.width/2, y: b.y + b.height/2 }; })()`);
+    await raton('mouseMoved', r.x, r.y, 0);
+    for (let i = 0; i < 3; i++) {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: -240 });
+      await esperar(120);
+    }
+    await esperar(900);
+    await captura('n-gpu-de-cerca');
+    await girar(0, -0.22);
+    await captura('o-gpu-desde-abajo');
+    await girar(0.1, 0.45);
+    await captura('p-gpu-desde-arriba');
+    process.exit(0);
+  }
 
   if (process.argv.includes('--solo-frente')) {
     // Chasis del paso 10 visto de frente y desde el lado cerrado, con "ver a través"

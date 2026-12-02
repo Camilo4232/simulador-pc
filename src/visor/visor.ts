@@ -1,0 +1,123 @@
+// Visor de una pieza, solo para desarrollo: muestra la pieza sola, con la misma luz del simulador, en cuatro vistas a la
+// vez (o una sola, ampliada). Se abre con el servidor de Vite en /visor.html#gpu. Opciones en el "#":
+//   solo=N      una sola vista (0 frente, 1 tres cuartos, 2 atrás, 3 como se ve en el chasis)
+//   zoom=Z      acerca la cámara (1 = la pieza entera)
+//   mira=x,y,z  punto al que mira la cámara, en cm desde el centro de la pieza
+//   fondo=hex   color de fondo (por defecto 24272c)
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { crearGpu } from '../components/escena3d/gpu';
+import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
+
+const PIEZAS: Record<string, (m: Materiales) => THREE.Object3D> = {
+  gpu: (m) => crearGpu(m),
+};
+
+interface Vista {
+  nombre: string;
+  dir: THREE.Vector3;
+  arriba: THREE.Vector3;
+}
+const VISTAS: Vista[] = [
+  { nombre: 'Frente (ventiladores)', dir: new THREE.Vector3(0.12, 0.08, 1), arriba: new THREE.Vector3(0, 1, 0) },
+  { nombre: 'Tres cuartos', dir: new THREE.Vector3(0.85, 0.5, 0.95), arriba: new THREE.Vector3(0, 1, 0) },
+  { nombre: 'Atrás (placa trasera)', dir: new THREE.Vector3(-0.1, -0.12, -1), arriba: new THREE.Vector3(0, -1, 0) },
+  // En el chasis: la tarjeta acostada, mirada desde el vidrio y un poco desde arriba (arriba del chasis = −z de la tarjeta)
+  { nombre: 'Como en el chasis', dir: new THREE.Vector3(0.3, 1, -0.28), arriba: new THREE.Vector3(0, 0, -1) },
+  // Solo con solo=4: el soporte con los puertos, como se ve por detrás del chasis
+  { nombre: 'Soporte (puertos)', dir: new THREE.Vector3(-1, 0.12, 0.3), arriba: new THREE.Vector3(0, 1, 0) },
+];
+
+const opciones = new URLSearchParams(location.hash.slice(1).replace(/^[^&]*&?/, ''));
+const id = location.hash.slice(1).split('&')[0] || 'gpu';
+const solo = opciones.has('solo') ? Number(opciones.get('solo')) : null;
+const zoom = Number(opciones.get('zoom') ?? 1);
+const mira = (opciones.get('mira') ?? '0,0,0').split(',').map(Number);
+const fondo = new THREE.Color(`#${opciones.get('fondo') ?? '24272c'}`);
+
+const contenedor = document.getElementById('lienzo')!;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+contenedor.appendChild(renderer.domElement);
+
+// La misma luz que el mundo 3D del simulador (mundo.ts)
+const escena = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+escena.environmentIntensity = 0.55;
+pmrem.dispose();
+const sol = new THREE.DirectionalLight(0xfff4e6, 2.4);
+sol.position.set(22, 60, 28);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 140 });
+sol.shadow.bias = -0.0004;
+sol.shadow.normalBias = 0.03;
+escena.add(sol, new THREE.HemisphereLight(0xdfe8f2, 0x2a2d31, 0.55));
+const relleno = new THREE.DirectionalLight(0xbcd3ff, 0.5);
+relleno.position.set(-30, 25, -20);
+escena.add(relleno);
+
+const crear = PIEZAS[id];
+if (!crear) throw new Error(`No hay pieza "${id}". Hay: ${Object.keys(PIEZAS).join(', ')}`);
+const pieza = crear(crearMateriales());
+const caja = new THREE.Box3().setFromObject(pieza);
+const centro = caja.getCenter(new THREE.Vector3());
+pieza.position.sub(centro);
+escena.add(pieza);
+const radio = caja.getBoundingSphere(new THREE.Sphere()).radius;
+const objetivo = new THREE.Vector3(mira[0] ?? 0, mira[1] ?? 0, mira[2] ?? 0);
+
+const vistas = solo === null ? VISTAS.slice(0, 4) : [VISTAS[solo]!];
+const camaras = vistas.map((v) => {
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
+  const dist = (radio / Math.sin(THREE.MathUtils.degToRad(15))) * 1.02 / zoom;
+  cam.position.copy(objetivo).addScaledVector(v.dir.clone().normalize(), dist);
+  cam.up.copy(v.arriba);
+  cam.lookAt(objetivo);
+  return cam;
+});
+const rotulos = vistas.map((v) => {
+  const d = document.createElement('div');
+  d.className = 'rotulo';
+  d.textContent = v.nombre;
+  document.body.appendChild(d);
+  return d;
+});
+
+function dibujar() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h);
+  const cols = vistas.length > 1 ? 2 : 1;
+  const filas = Math.ceil(vistas.length / cols);
+  const cw = w / cols;
+  const ch = h / filas;
+  camaras.forEach((cam, i) => {
+    const x = (i % cols) * cw;
+    const yArriba = Math.floor(i / cols) * ch;
+    const y = h - yArriba - ch;
+    renderer.setViewport(x, y, cw, ch);
+    renderer.setScissor(x, y, cw, ch);
+    renderer.setClearColor(fondo);
+    cam.aspect = cw / ch;
+    cam.updateProjectionMatrix();
+    renderer.render(escena, cam);
+    const r = rotulos[i]!;
+    r.style.left = `${x + 8}px`;
+    r.style.top = `${yArriba + 8}px`;
+  });
+}
+
+dibujar();
+requestAnimationFrame(() => {
+  dibujar();
+  (window as unknown as { __visorListo?: boolean }).__visorListo = true;
+});
+window.addEventListener('resize', dibujar);

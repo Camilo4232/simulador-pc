@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visor de piezas (desarrollo)</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #24272c; overflow: hidden; font: 13px "Segoe UI", sans-serif; }
+      #lienzo { position: fixed; inset: 0; }
+      .rotulo { position: fixed; color: #cfd3d8; background: rgba(0,0,0,0.45); padding: 2px 8px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <!-- Solo para desarrollo (npx vite, luego /visor.html#gpu): no entra en dist/index.html -->
+    <div id="lienzo"></div>
+    <script type="module" src="/src/visor/visor.ts"></script>
+  </body>
+</html>
