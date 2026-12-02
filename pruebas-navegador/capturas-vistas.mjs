@@ -1,6 +1,6 @@
 // Capturas de vistas 3D para revisar a ojo (escritorio de frente y de atras, cables ordenados, chasis con y sin
 // "ver a traves", arrastre sobre el 3D y volver de paso). Uso, despues de npm run build:
-//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu]
+//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -91,26 +91,61 @@ try {
   await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
 
+  /** Lleva la cámara a un enfoque y acerca con la rueda del mouse. */
+  async function acercarA(enfoque, pasosRueda) {
+    await js(`window.__escena3d.enfocar(${JSON.stringify(enfoque)})`);
+    await esperar(1400);
+    const r = await js(`(() => { const b = document.querySelector('.escena-3d').getBoundingClientRect(); return { x: b.x + b.width/2, y: b.y + b.height/2 }; })()`);
+    await raton('mouseMoved', r.x, r.y, 0);
+    for (let i = 0; i < pasosRueda; i++) {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: -240 });
+      await esperar(120);
+    }
+    await esperar(900);
+  }
+
   if (process.argv.includes('--gpu')) {
     // Tarjeta gráfica ya instalada (paso 11 con los cables ordenados), de cerca: desde el vidrio, desde abajo
     // (ventiladores) y desde arriba (canto con el conector de 8 pines)
     await abrir('armado-guiado-11');
     await clic('[data-accion="organizar"]');
     await esperar(800);
-    await js(`window.__escena3d.enfocar('gpu')`);
-    await esperar(1400);
-    const r = await js(`(() => { const b = document.querySelector('.escena-3d').getBoundingClientRect(); return { x: b.x + b.width/2, y: b.y + b.height/2 }; })()`);
-    await raton('mouseMoved', r.x, r.y, 0);
-    for (let i = 0; i < 3; i++) {
-      await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: -240 });
-      await esperar(120);
-    }
-    await esperar(900);
+    await acercarA('gpu', 3);
     await captura('n-gpu-de-cerca');
     await girar(0, -0.22);
     await captura('o-gpu-desde-abajo');
     await girar(0.1, 0.45);
     await captura('p-gpu-desde-arriba');
+    process.exit(0);
+  }
+
+  if (process.argv.includes('--freezer')) {
+    // Paso 5 en la mesa: soportes metálicos puestos (captura), y luego el disipador montado, de cerca y desde dos
+    // lados más
+    await abrir('armado-guiado-5');
+    for (const a of ['soportes-plastico', 'soportes-freezer', 'pasta']) {
+      await clic(`[data-accion="${a}"]`);
+      await esperar(500);
+    }
+    await acercarA('socket', 0);
+    await captura('p-soportes-freezer');
+    await clic('[data-pieza="cooler"]');
+    const z = await zona('disipador');
+    await clicEn(z.x, z.y);
+    await esperar(1500);
+    console.log('disipador →', await mensaje());
+    await acercarA('disipador', 2);
+    await captura('q-freezer-en-la-placa');
+    await girar(0.35, 0.05);
+    await captura('r-freezer-otro-lado');
+    await girar(-0.7, -0.12);
+    await captura('s-freezer-tercer-lado');
+    // Y en el chasis, con la tarjeta gráfica debajo (paso 11)
+    await abrir('armado-guiado-11');
+    await clic('[data-accion="organizar"]');
+    await esperar(800);
+    await acercarA('gpu', 2);
+    await captura('t-freezer-en-el-chasis');
     process.exit(0);
   }
 

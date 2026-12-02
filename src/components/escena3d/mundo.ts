@@ -16,6 +16,7 @@ import {
   crearMateriales, crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
   type EscritorioModelo, type Materiales, type PlacaModelo,
 } from './modelos';
+import { crearFreezer36 } from './freezer';
 import { crearGpu } from './gpu';
 import { texturaRotulo } from './texturas';
 
@@ -212,7 +213,7 @@ export class Mundo {
     this.ram = Object.fromEntries(Object.keys(MODULOS_RAM).map((id) => [id, crearModuloRam(m, id.startsWith('test-'))]));
     this.ssd = crearSsd(m, componente('ssd').referencia);
     this.disipadores = {
-      cooler: crearDisipadorTorre(m, (componente('cooler').tecnico.alturaMm ?? 159) / 10, true),
+      cooler: crearFreezer36(),
       'test-cooler-alto': crearDisipadorTorre(m, (componente('test-cooler-alto').tecnico.alturaMm ?? 175) / 10, false),
     };
     for (const o of [...Object.values(this.cpu), ...Object.values(this.ram), this.ssd, ...Object.values(this.disipadores).map((d) => d.grupo)]) {

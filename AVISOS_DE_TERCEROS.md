@@ -7,7 +7,8 @@ El simulador usa código de otras personas en estos puntos. Cada uno se auditó 
 - Origen: <https://github.com/Yoosseph/pc-anatomy> (commit `485a649`, 2026-11-25).
 - Qué se tomó: la idea y la forma de la función `bladeGeometry`, que arma un aspa de ventilador como una superficie
   barrida con comba, ángulo de ataque y grosor. Está adaptada en `geometriaAspa` de
-  `src/components/escena3d/gpu.ts`, con otras medidas y la curva al revés, para parecerse a las aspas de la tarjeta.
+  `src/components/escena3d/aspas.ts`, con parámetros para cada ventilador (las aspas de la tarjeta gráfica y las del
+  disipador).
 - No se copió nada más: ni modelos, ni texturas, ni imágenes. El repositorio se leyó sin ejecutarlo.
 - Licencia:
 
@@ -37,6 +38,10 @@ SOFTWARE.
 
 ## Fichas de las piezas
 
-Las medidas de la MSI GeForce RTX 5060 8G Shadow 2X OC salen de su ficha técnica pública
-(<https://storage-asset.msi.com/datasheet/vga/ca/GeForce-RTX-5060-8G-SHADOW-2X-OC.pdf>). Sus fotos se usaron solo
-como referencia para medir: no hay fotos ni logos de MSI dentro del simulador.
+Las fotos y planos de los fabricantes se usaron solo como referencia para medir: no hay fotos ni logos de las marcas
+dentro del simulador.
+
+- MSI GeForce RTX 5060 8G Shadow 2X OC: ficha técnica pública
+  (<https://storage-asset.msi.com/datasheet/vga/ca/GeForce-RTX-5060-8G-SHADOW-2X-OC.pdf>).
+- ARCTIC Freezer 36: ficha técnica (<https://www.arctic.de/media/6b/50/57/1709195123/Spec_Sheet_Freezer_36_EN.pdf>) y
+  plano a escala 1:2 (<https://support.arctic.de/products/freezer-36r4/techdocs/Freezer%2036%20-%202D%20Drawing.pdf>).

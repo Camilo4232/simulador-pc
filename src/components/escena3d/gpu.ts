@@ -7,6 +7,7 @@
 // (alto) y z a lo ancho (z = 0 es el PCB; los ventiladores miran hacia +z, la placa trasera hacia −z).
 import * as THREE from 'three';
 import { mapaCepillado, mapasGrano, texturaCalco, texturaTapaVentilador } from './acabados';
+import { aspasEnCirculo, geometriaAspa } from './aspas';
 import { GPU, PCIE } from './medidas';
 import type { Materiales } from './modelos';
 
@@ -167,79 +168,6 @@ function recortar(pol: P2[], xmin: number, xmax: number, ymin: number, ymax: num
 
 // --- Ventilador TORX FAN 5.0 ----------------------------------------------------------------------------------------
 
-/*! geometriaAspa adapta bladeGeometry de PC Anatomy (https://github.com/Yoosseph/pc-anatomy).
- * MIT License. Copyright (c) 2026 Yoseph. Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal in the Software without restriction,
- * including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following
- * conditions: The above copyright notice and this permission notice shall be included in all copies or substantial
- * portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
- * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
-
-/**
- * Un aspa: superficie barrida, con comba, ángulo de ataque y grosor real, cerrada en sus bordes. La forma está
- * adaptada de `bladeGeometry` de PC Anatomy (Yoseph, licencia MIT, ver AVISOS_DE_TERCEROS.md); aquí el aspa es más
- * larga y curva, como las TORX. El ventilador gira sobre y; el aspa queda en el plano xz.
- */
-function geometriaAspa(r0: number, r1: number, axial: number, grosor: number): THREE.BufferGeometry {
-  const filas = 16;
-  const cols = 8;
-  const v: number[] = [];
-  const idx: number[] = [];
-  for (let lado = 0; lado < 2; lado++) {
-    for (let f = 0; f < filas; f++) {
-      for (let c = 0; c < cols; c++) {
-        const t = f / (filas - 1);
-        const u = c / (cols - 1) - 0.5;
-        const cuerda = 0.5 + 0.2 * t;
-        const radio = r0 + t * (r1 - r0);
-        // Negativo: las aspas se curvan como en las fotos de la tarjeta (al revés que en PC Anatomy)
-        const ang = -(BARRIDO * Math.pow(t, 1.2) + u * cuerda);
-        const comba = Math.cos(u * Math.PI) * 0.08;
-        const paso = u * axial * (1 - 0.3 * t);
-        const piel = grosor * (1 - 0.45 * t) * (1 - Math.abs(u) * 0.6);
-        v.push(Math.cos(ang) * radio, comba + paso + (lado ? piel : -piel), Math.sin(ang) * radio);
-      }
-    }
-  }
-  for (let lado = 0; lado < 2; lado++) {
-    for (let f = 0; f < filas - 1; f++) {
-      for (let c = 0; c < cols - 1; c++) {
-        const a = lado * filas * cols + f * cols + c;
-        const b = a + 1;
-        const d = a + cols;
-        const e = d + 1;
-        idx.push(...(lado ? [a, d, b, b, d, e] : [a, b, d, b, e, d]));
-      }
-    }
-  }
-  const capa = filas * cols;
-  for (let f = 0; f < filas - 1; f++) {
-    for (const c of [0, cols - 1]) {
-      const a = f * cols + c;
-      const b = (f + 1) * cols + c;
-      idx.push(a, a + capa, b, b, a + capa, b + capa);
-    }
-  }
-  for (let c = 0; c < cols - 1; c++) {
-    for (const f of [0, filas - 1]) {
-      const a = f * cols + c;
-      const b = a + 1;
-      idx.push(a, b, a + capa, b, b + capa, a + capa);
-    }
-  }
-  // El ángulo negativo refleja la superficie: se invierte el orden de cada triángulo para que las normales miren afuera
-  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /** Ángulo que recorre el aspa desde el cubo hasta la punta (barrido hacia atrás). */
 const BARRIDO = 0.85;
 
@@ -254,17 +182,10 @@ function rotorTorx(matAspa: THREE.Material, matCubo: THREE.Material, matTapa: TH
   aspas.rotation.z = -Math.PI / 2; // y del ventilador → x del rotor
   rotor.add(aspas);
 
-  const inst = new THREE.InstancedMesh(geometriaAspa(R_CUBO * 0.97, R_ASPA, 0.62, 0.045), matAspa, PALAS);
-  const ayuda = new THREE.Object3D();
+  // Las aspas se curvan al revés que en PC Anatomy, como en las fotos de la tarjeta
+  const perfil = geometriaAspa({ r0: R_CUBO * 0.97, r1: R_ASPA, axial: 0.62, grosor: 0.045, cuerda: [0.5, 0.7], barrido: BARRIDO, comba: 0.08, sentido: -1 });
+  aspas.add(aspasEnCirculo(perfil, matAspa, PALAS));
   const sep = (Math.PI * 2) / PALAS;
-  for (let i = 0; i < PALAS; i++) {
-    ayuda.rotation.set(0, i * sep, 0);
-    ayuda.updateMatrix();
-    inst.setMatrixAt(i, ayuda.matrix);
-  }
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  aspas.add(inst);
 
   // Arcos que unen las puntas de tres aspas seguidas. Girar sobre y resta el ángulo: la punta del aspa i queda en
   // −BARRIDO − i·sep; el cilindro mide su ángulo θ = π/2 − ángulo.

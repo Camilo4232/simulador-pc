@@ -1,32 +1,48 @@
 // Visor de una pieza, solo para desarrollo: muestra la pieza sola, con la misma luz del simulador, en cuatro vistas a la
-// vez (o una sola, ampliada). Se abre con el servidor de Vite en /visor.html#gpu. Opciones en el "#":
-//   solo=N      una sola vista (0 frente, 1 tres cuartos, 2 atrás, 3 como se ve en el chasis)
+// vez (o una sola, ampliada). Se abre con el servidor de Vite en /visor.html#gpu (o #freezer). Opciones en el "#":
+//   solo=N      una sola vista (el número de la vista en la lista de la pieza, desde 0)
 //   zoom=Z      acerca la cámara (1 = la pieza entera)
 //   mira=x,y,z  punto al que mira la cámara, en cm desde el centro de la pieza
 //   fondo=hex   color de fondo (por defecto 24272c)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { crearFreezer36 } from '../components/escena3d/freezer';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
-
-const PIEZAS: Record<string, (m: Materiales) => THREE.Object3D> = {
-  gpu: (m) => crearGpu(m),
-};
 
 interface Vista {
   nombre: string;
   dir: THREE.Vector3;
   arriba: THREE.Vector3;
 }
-const VISTAS: Vista[] = [
-  { nombre: 'Frente (ventiladores)', dir: new THREE.Vector3(0.12, 0.08, 1), arriba: new THREE.Vector3(0, 1, 0) },
-  { nombre: 'Tres cuartos', dir: new THREE.Vector3(0.85, 0.5, 0.95), arriba: new THREE.Vector3(0, 1, 0) },
-  { nombre: 'Atrás (placa trasera)', dir: new THREE.Vector3(-0.1, -0.12, -1), arriba: new THREE.Vector3(0, -1, 0) },
-  // En el chasis: la tarjeta acostada, mirada desde el vidrio y un poco desde arriba (arriba del chasis = −z de la tarjeta)
-  { nombre: 'Como en el chasis', dir: new THREE.Vector3(0.3, 1, -0.28), arriba: new THREE.Vector3(0, 0, -1) },
-  // Solo con solo=4: el soporte con los puertos, como se ve por detrás del chasis
-  { nombre: 'Soporte (puertos)', dir: new THREE.Vector3(-1, 0.12, 0.3), arriba: new THREE.Vector3(0, 1, 0) },
-];
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const ARRIBA = v(0, 1, 0);
+
+/** Cada pieza con sus vistas: las cuatro primeras van en la cuadrícula; las demás, solo con solo=N. */
+const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas: Vista[] }> = {
+  gpu: {
+    crear: (m) => crearGpu(m),
+    vistas: [
+      { nombre: 'Frente (ventiladores)', dir: v(0.12, 0.08, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.85, 0.5, 0.95), arriba: ARRIBA },
+      { nombre: 'Atrás (placa trasera)', dir: v(-0.1, -0.12, -1), arriba: v(0, -1, 0) },
+      // En el chasis: la tarjeta acostada, mirada desde el vidrio y un poco desde arriba (arriba del chasis = −z)
+      { nombre: 'Como en el chasis', dir: v(0.3, 1, -0.28), arriba: v(0, 0, -1) },
+      { nombre: 'Soporte (puertos)', dir: v(-1, 0.12, 0.3), arriba: ARRIBA },
+    ],
+  },
+  freezer: {
+    crear: () => crearFreezer36().grupo,
+    vistas: [
+      { nombre: 'Frente (ventilador)', dir: v(1, 0.08, 0.1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.9, 0.45, 0.85), arriba: ARRIBA },
+      { nombre: 'Lado (aletas)', dir: v(0.08, 0.1, 1), arriba: ARRIBA },
+      { nombre: 'Desde abajo (base y heatpipes)', dir: v(0.75, -0.35, 0.7), arriba: ARRIBA },
+      { nombre: 'Arriba (tapa)', dir: v(0.25, 1, 0.3), arriba: v(-1, 0, 0) },
+      { nombre: 'Atrás (salida del aire)', dir: v(-1, 0.15, 0.25), arriba: ARRIBA },
+    ],
+  },
+};
 
 const opciones = new URLSearchParams(location.hash.slice(1).replace(/^[^&]*&?/, ''));
 const id = location.hash.slice(1).split('&')[0] || 'gpu';
@@ -64,9 +80,9 @@ const relleno = new THREE.DirectionalLight(0xbcd3ff, 0.5);
 relleno.position.set(-30, 25, -20);
 escena.add(relleno);
 
-const crear = PIEZAS[id];
-if (!crear) throw new Error(`No hay pieza "${id}". Hay: ${Object.keys(PIEZAS).join(', ')}`);
-const pieza = crear(crearMateriales());
+const elegida = PIEZAS[id];
+if (!elegida) throw new Error(`No hay pieza "${id}". Hay: ${Object.keys(PIEZAS).join(', ')}`);
+const pieza = elegida.crear(crearMateriales());
 const caja = new THREE.Box3().setFromObject(pieza);
 const centro = caja.getCenter(new THREE.Vector3());
 pieza.position.sub(centro);
@@ -74,7 +90,7 @@ escena.add(pieza);
 const radio = caja.getBoundingSphere(new THREE.Sphere()).radius;
 const objetivo = new THREE.Vector3(mira[0] ?? 0, mira[1] ?? 0, mira[2] ?? 0);
 
-const vistas = solo === null ? VISTAS.slice(0, 4) : [VISTAS[solo]!];
+const vistas = solo === null ? elegida.vistas.slice(0, 4) : [elegida.vistas[solo]!];
 const camaras = vistas.map((v) => {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
   const dist = (radio / Math.sin(THREE.MathUtils.degToRad(15))) * 1.02 / zoom;

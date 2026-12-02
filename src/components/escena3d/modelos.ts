@@ -3,6 +3,7 @@
 // El resto son proporciones de cada formato, en esquema.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { FREEZER_TORNILLOS_X } from './freezer';
 import {
   AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GROSOR_PCB, M2, MONITOR, PALANCA, PCIE, PLACA_CM,
   PLACA_EN_CHASIS, PUERTOS_TRASEROS, RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE, UPS3D,
@@ -293,13 +294,17 @@ export function crearPlaca(m: Materiales, nombre: string): PlacaModelo {
   palanca.add(en(new THREE.Mesh(punta, m.metal), 0.4, 0, -PALANCA.largo));
   g.add(palanca);
 
-  // Soportes del disipador: los de plástico vienen puestos; los del Freezer 36 son metálicos
+  // Soportes del disipador: los de plástico vienen puestos, arriba y abajo del socket. Los del Freezer 36 son dos
+  // pletinas metálicas que van de arriba abajo, sobre separadores en los agujeros de AM5; la barra del disipador las
+  // cruza y se atornilla a ellas (sus tornillos están a ±31,75 mm del centro).
   const soportesPlastico = new THREE.Group();
   const soportesFreezer = new THREE.Group();
   for (const z of [SOPORTES.zArriba, SOPORTES.zAbajo]) {
     soportesPlastico.add(en(bloque(SOPORTES.ancho, 0.9, 0.7, m.negro, 0.12), SOCKET.x, 0, z));
-    soportesFreezer.add(en(bloque(SOPORTES.ancho + 0.6, 0.35, 0.55, m.metal, 0.08), SOCKET.x, 0, z));
-    for (const lado of [-1, 1]) soportesFreezer.add(en(bloque(0.45, 0.6, 0.45, m.metalOscuro, 0.1), SOCKET.x + lado * (SOPORTES.ancho / 2), 0, z));
+    for (const lado of [-1, 1]) soportesFreezer.add(en(bloque(0.5, 1.55, 0.5, m.metalOscuro, 0.1), SOCKET.x + lado * (FREEZER_TORNILLOS_X - 0.25), 0, z));
+  }
+  for (const lado of [-1, 1]) {
+    soportesFreezer.add(en(bloque(1.1, 0.35, SOPORTES.zAbajo - SOPORTES.zArriba + 1.2, m.metal, 0.08), SOCKET.x + lado * FREEZER_TORNILLOS_X, 1.55, SOCKET.z));
   }
   g.add(soportesPlastico, soportesFreezer);
 

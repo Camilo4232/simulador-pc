@@ -164,6 +164,48 @@ export function texturaCalco(lineas: string[], opciones: { ancho?: number; alto?
   return t;
 }
 
+/**
+ * Tapa del cubo de un ventilador P12 (ARCTIC): disco gris granulado con un aro blanco que entra en cuatro muescas
+ * cuadradas, arriba, abajo y a los lados. Sin el logo de la marca.
+ */
+export function texturaTapaP12(): THREE.CanvasTexture {
+  return guardado('tapa-p12', () => {
+    const N = 512;
+    const [c, g] = lienzo(N, N);
+    const r = azar(83);
+    g.fillStyle = '#34363a';
+    g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 9000; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.18)';
+      g.fillRect(r() * N, r() * N, 2, 2);
+    }
+    const m = N / 2;
+    const R = N * 0.4;
+    const ancho = 0.2; // medio ancho angular de cada muesca
+    const hondo = N * 0.07;
+    g.strokeStyle = '#e6e7e9';
+    g.lineWidth = N * 0.022;
+    g.lineJoin = 'miter';
+    g.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      // Arco hasta la muesca y la muesca: entra, cruza y vuelve a salir
+      g.arc(m, m, R, a + ancho, a + Math.PI / 2 - ancho);
+      const b = a + Math.PI / 2;
+      const p = (rad: number, ang: number) => [m + Math.cos(ang) * rad, m + Math.sin(ang) * rad] as const;
+      g.lineTo(...p(R - hondo, b - ancho * 0.92));
+      g.lineTo(...p(R - hondo, b + ancho * 0.92));
+      g.lineTo(...p(R, b + ancho));
+    }
+    g.closePath();
+    g.stroke();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  });
+}
+
 /** Tapa del cubo de un ventilador: disco negro granulado, aro claro partido y dos marcas triangulares. Sin logos. */
 export function texturaTapaVentilador(): THREE.CanvasTexture {
   return guardado('tapa-ventilador', () => {
