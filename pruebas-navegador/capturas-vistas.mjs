@@ -146,6 +146,8 @@ try {
     await abrir('armado-guiado-5');
     await acercarA('M2_1', 1);
     await captura('pd3-ssd-puesto');
+    await acercarA('A2', 0);
+    await captura('pd4-memorias-puestas');
     await abrir('armado-guiado-7');
     await captura('pe-paso7-chasis');
     await abrir('armado-guiado-11');

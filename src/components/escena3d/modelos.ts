@@ -1,8 +1,9 @@
-// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: SSD M.2 2280,
-// módulos DDR5. El resto son proporciones de cada formato, en esquema. Las piezas modeladas en detalle tienen su propio
-// archivo: placa.ts (ASUS B850M-A), gpu.ts (RTX 5060) y freezer.ts (Freezer 36).
+// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: SSD M.2 2280.
+// El resto son proporciones de cada formato, en esquema. Las piezas modeladas en detalle tienen su propio archivo:
+// placa.ts (ASUS B850M-A), gpu.ts (RTX 5060), freezer.ts (Freezer 36) y memoria.ts (KLEVV URBANE V RGB).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { crearKlevv } from './memoria';
 import {
   AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, MONITOR, PCIE, PLACA_CM, PLACA_EN_CHASIS, PUERTOS_TRASEROS,
   SEPARADOR, TAPETE, UPS3D,
@@ -155,22 +156,13 @@ export function crearCpu(m: Materiales, intel: boolean, lineas: string[]): THREE
 
 /** Módulo de memoria parado (largo en z). DDR5 con disipador y barra de luz; el DDR4 de prueba, sin disipador. */
 export function crearModuloRam(m: Materiales, ddr4: boolean): THREE.Group {
+  // El de DDR5 es la KLEVV del armado, modelada en detalle (memoria.ts); el DDR4 es la pieza de prueba, en esquema
+  if (!ddr4) return crearKlevv();
   const g = new THREE.Group();
   const largo = DIMM.largo - 0.2;
-  g.add(en(bloque(0.1, 3.1, largo, ddr4 ? new THREE.MeshStandardMaterial({ color: 0x2c6b3f, roughness: 0.6 }) : m.sustrato, 0.02), 0, 0, 0));
+  g.add(en(bloque(0.1, 3.1, largo, new THREE.MeshStandardMaterial({ color: 0x2c6b3f, roughness: 0.6 }), 0.02), 0, 0, 0));
   g.add(en(bloque(0.11, 0.35, largo * 0.94, m.dorado, 0.01), 0, 0.02, 0));
-  if (ddr4) {
-    for (let i = 0; i < 8; i++) g.add(en(bloque(0.32, 0.9, 1.0, m.chip, 0.03), 0, 1.2, -largo / 2 + 1.0 + i * 1.6));
-  } else {
-    const disip = new THREE.MeshStandardMaterial({ color: 0x2b2e33, metalness: 0.7, roughness: 0.35 });
-    g.add(en(bloque(0.55, 3.3, largo, disip, 0.08), 0, 0.5, 0));
-    g.add(en(bloque(0.58, 0.18, largo * 0.98, m.metal, 0.05), 0, 2.3, 0));
-    // Barra de luz difusa (apagada: la placa no tiene energía en la mesa)
-    const luz = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: 0.35, transparent: true, opacity: 0.85 });
-    const barra = en(bloque(0.36, 0.32, largo * 0.95, luz, 0.1), 0, 3.8, 0);
-    barra.name = 'luz';
-    g.add(barra);
-  }
+  for (let i = 0; i < 8; i++) g.add(en(bloque(0.32, 0.9, 1.0, m.chip, 0.03), 0, 1.2, -largo / 2 + 1.0 + i * 1.6));
   return g;
 }
 

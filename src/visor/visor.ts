@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { crearFreezer36 } from '../components/escena3d/freezer';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
+import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
 
 interface Vista {
@@ -57,6 +58,17 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Panel trasero (puertos)', dir: v(-1, 0.22, 0.18), arriba: ARRIBA },
       { nombre: 'Borde de abajo (SATA y cabezales)', dir: v(0.35, 0.5, 1), arriba: ARRIBA },
       { nombre: 'Borde derecho (24 pines y USB)', dir: v(1, 0.45, -0.1), arriba: ARRIBA },
+    ],
+  },
+  memoria: {
+    crear: () => crearKlevv(),
+    vistas: [
+      // La cara +x tiene la etiqueta; la −x, solo el disipador
+      { nombre: 'Cara con la etiqueta', dir: v(1, 0.05, 0.02), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.8, 0.5, 0.6), arriba: ARRIBA },
+      { nombre: 'Arriba (barra de luz)', dir: v(0.35, 1, 0.12), arriba: ARRIBA },
+      { nombre: 'Cara sin etiqueta', dir: v(-1, 0.05, 0.02), arriba: ARRIBA },
+      { nombre: 'Extremo (grosor y contactos)', dir: v(0.2, 0.15, 1), arriba: ARRIBA },
     ],
   },
 };

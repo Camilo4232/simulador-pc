@@ -50,3 +50,6 @@ dentro del simulador.
   (<https://www.asus.com/motherboards-components/motherboards/prime/prime-b850m-a-wifi/>) y una foto de producto
   (<https://c1.neweggimages.com/ProductImageCompressAll1280/13-119-761-01.jpg>) para lo que el plano no dibuja: el
   disipador de los VRM, los condensadores y los adornos de la serigrafía. La placa del simulador no lleva logos.
+- KLEVV URBANE V RGB DDR5: medidas del fabricante (138,95 × 42,5 × 8,2 mm) y fotos de la reseña de TechPowerUp
+  (<https://www.techpowerup.com/review/klevv-urbane-v-ddr5-7600-32-gb-cl36/>) para la forma del disipador. El módulo del
+  simulador no lleva el logo de la marca.
