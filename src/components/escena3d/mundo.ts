@@ -212,7 +212,7 @@ export class Mundo {
       'test-cpu-intel': crearCpu(m, true, lineas(componente('test-cpu-intel').referencia)),
     };
     this.ram = Object.fromEntries(Object.keys(MODULOS_RAM).map((id) => [id, crearModuloRam(m, id.startsWith('test-'))]));
-    this.ssd = crearSsd(m, componente('ssd').referencia);
+    this.ssd = crearSsd(m);
     this.disipadores = {
       cooler: crearFreezer36(),
       'test-cooler-alto': crearDisipadorTorre(m, (componente('test-cooler-alto').tecnico.alturaMm ?? 175) / 10, false),

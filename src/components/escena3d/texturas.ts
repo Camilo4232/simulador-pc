@@ -96,18 +96,6 @@ export function texturaCaja(nombre: string): THREE.CanvasTexture {
   return textura(c);
 }
 
-/** Etiqueta blanca del SSD con su nombre. */
-export function texturaEtiqueta(texto: string): THREE.CanvasTexture {
-  const [c, g] = lienzo(512, 128);
-  g.fillStyle = '#eef0f2';
-  g.fillRect(0, 0, 512, 128);
-  g.fillStyle = '#20242a';
-  g.font = '700 44px "Segoe UI", Arial, sans-serif';
-  g.textBaseline = 'middle';
-  g.fillText(texto, 24, 64);
-  return textura(c);
-}
-
 /** Malla metálica del chasis: chapa oscura con agujeros en tresbolillo. */
 export function texturaMalla(): THREE.CanvasTexture {
   const N = 256;

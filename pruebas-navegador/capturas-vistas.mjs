@@ -143,6 +143,16 @@ try {
     await esperar(900);
     await acercarA('M2_1', 0);
     await captura('pd2-m2-sin-disipador');
+    // El SSD metido en la ranura, todavía inclinado (sin fijar) y sin el disipador
+    await clic('[data-accion="m2-plastico"]');
+    await esperar(400);
+    await clic('[data-pieza="ssd"]');
+    const m2 = await zona('M2_1');
+    await clicEn(m2.x, m2.y);
+    await esperar(1500);
+    console.log('ssd →', await mensaje());
+    await acercarA('M2_1', 2);
+    await captura('pd2b-ssd-inclinado');
     await abrir('armado-guiado-5');
     await acercarA('M2_1', 1);
     await captura('pd3-ssd-puesto');

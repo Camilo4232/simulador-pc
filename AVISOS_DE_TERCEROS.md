@@ -56,3 +56,7 @@ dentro del simulador.
 - AMD Ryzen 5 9600X: medidas del formato AM5 (40 × 40 mm) y la foto de la reseña de TechPowerUp
   (<https://www.techpowerup.com/review/amd-ryzen-5-9600x/>) para el contorno del IHS y dónde va lo impreso. La CPU del
   simulador no lleva los logos de AMD ni de Ryzen, y los números de lote son inventados.
+- Kingston NV3: formato M.2 2280 (22 × 80 mm) y fotos de la reseña de TechPowerUp
+  (<https://www.techpowerup.com/review/kingston-nv3/2.html>) para dónde van los chips, los puntos de prueba y la
+  etiqueta. La etiqueta del simulador lleva solo texto: sin el logo de la marca ni los sellos de certificación, y con
+  números de parte y de serie inventados.

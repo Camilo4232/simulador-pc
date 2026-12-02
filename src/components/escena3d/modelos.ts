@@ -1,16 +1,16 @@
-// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: SSD M.2 2280.
-// El resto son proporciones de cada formato, en esquema. Las piezas modeladas en detalle tienen su propio archivo:
-// placa.ts (ASUS B850M-A), gpu.ts (RTX 5060), freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB) y cpu.ts
-// (Ryzen 5 9600X).
+// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. El resto son proporciones de cada formato, en
+// esquema. Las piezas modeladas en detalle tienen su propio archivo: placa.ts (ASUS B850M-A), gpu.ts (RTX 5060),
+// freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB), cpu.ts (Ryzen 5 9600X) y ssd.ts (Kingston NV3).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { crearRyzen } from './cpu';
 import { crearKlevv } from './memoria';
+import { crearNv3 } from './ssd';
 import {
   AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, MONITOR, PCIE, PLACA_CM, PLACA_EN_CHASIS, PUERTOS_TRASEROS,
   SEPARADOR, TAPETE, UPS3D,
 } from './medidas';
-import { texturaCaja, texturaEtiqueta, texturaGrabado, texturaMalla, texturaRotulo, texturaTapete } from './texturas';
+import { texturaCaja, texturaGrabado, texturaMalla, texturaRotulo, texturaTapete } from './texturas';
 
 export interface Materiales {
   metal: THREE.MeshStandardMaterial;
@@ -152,19 +152,9 @@ export function crearModuloRam(m: Materiales, ddr4: boolean): THREE.Group {
 }
 
 /** SSD M.2 2280 (largo en x, el conector en x = 0). */
-export function crearSsd(m: Materiales, nombre: string): THREE.Group {
-  const g = new THREE.Group();
-  const pcb = bloque(8.0, 0.08, 2.2, new THREE.MeshStandardMaterial({ color: 0x1d2420, roughness: 0.6 }), 0.02);
-  pcb.position.x = 4.0;
-  g.add(pcb);
-  g.add(en(bloque(0.45, 0.06, 2.0, m.dorado, 0.01), 0.2, 0.02, 0));
-  g.add(en(bloque(1.4, 0.15, 1.4, m.chip, 0.03), 1.6, 0.08, 0));
-  g.add(en(bloque(1.8, 0.15, 1.5, m.chip, 0.03), 3.7, 0.08, 0));
-  const etiqueta = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.8), new THREE.MeshStandardMaterial({ map: texturaEtiqueta(nombre), roughness: 0.7 }));
-  etiqueta.rotation.x = -Math.PI / 2;
-  etiqueta.position.set(5.2, 0.235, 0);
-  g.add(etiqueta);
-  return g;
+/** El SSD del armado (Kingston NV3), modelado en detalle en ssd.ts. */
+export function crearSsd(m: Materiales): THREE.Group {
+  return crearNv3(m);
 }
 
 /** Ventilador de 120 mm en el plano yz (sopla a lo largo de x). */

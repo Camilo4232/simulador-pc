@@ -12,6 +12,7 @@ import { crearRyzen } from '../components/escena3d/cpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
 import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
+import { crearNv3 } from '../components/escena3d/ssd';
 
 interface Vista {
   nombre: string;
@@ -81,6 +82,23 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Como en la placa', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
       { nombre: 'Abajo (contactos)', dir: v(0.15, -1, 0.2), arriba: v(0, 0, -1) },
       { nombre: 'Canto (grosor)', dir: v(1, 0.18, 0.35), arriba: ARRIBA },
+    ],
+  },
+  ssd: {
+    // Girado media vuelta, como lo pone mundo.ts: conector a la derecha y la llave M hacia quien mira
+    crear: (m) => {
+      const g = new THREE.Group();
+      const s = crearNv3(m);
+      s.rotation.y = Math.PI;
+      g.add(s);
+      return g;
+    },
+    vistas: [
+      { nombre: 'Arriba (etiqueta)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
+      { nombre: 'Tres cuartos', dir: v(0.5, 0.7, 0.9), arriba: ARRIBA },
+      { nombre: 'Conector (llave M)', dir: v(1, 0.35, 0.25), arriba: ARRIBA },
+      { nombre: 'Abajo', dir: v(0.1, -1, 0.15), arriba: v(0, 0, -1) },
+      { nombre: 'Tornillo (media luna)', dir: v(-1, 0.5, 0.3), arriba: ARRIBA },
     ],
   },
 };
