@@ -1,5 +1,5 @@
 // Visor de una pieza, solo para desarrollo: muestra la pieza sola, con la misma luz del simulador, en cuatro vistas a la
-// vez (o una sola, ampliada). Se abre con el servidor de Vite en /visor.html#gpu (o #freezer). Opciones en el "#":
+// vez (o una sola, ampliada). Se abre con el servidor de Vite en /visor.html#gpu (o #freezer, #placa). Opciones en el "#":
 //   solo=N      una sola vista (el número de la vista en la lista de la pieza, desde 0)
 //   zoom=Z      acerca la cámara (1 = la pieza entera)
 //   mira=x,y,z  punto al que mira la cámara, en cm desde el centro de la pieza
@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { crearFreezer36 } from '../components/escena3d/freezer';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
+import { crearPlaca } from '../components/escena3d/placa';
 
 interface Vista {
   nombre: string;
@@ -40,6 +41,22 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Desde abajo (base y heatpipes)', dir: v(0.75, -0.35, 0.7), arriba: ARRIBA },
       { nombre: 'Arriba (tapa)', dir: v(0.25, 1, 0.3), arriba: v(-1, 0, 0) },
       { nombre: 'Atrás (salida del aire)', dir: v(-1, 0.15, 0.25), arriba: ARRIBA },
+    ],
+  },
+  placa: {
+    crear: (m) => {
+      // Como sale de la caja: sin los soportes del Freezer (en el simulador aparecen en su paso)
+      const p = crearPlaca(m);
+      p.soportesFreezer.visible = false;
+      return p.grupo;
+    },
+    vistas: [
+      // Desde arriba, con el panel trasero a la izquierda (como el plano del manual)
+      { nombre: 'Arriba (como el plano)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
+      { nombre: 'Tres cuartos', dir: v(0.55, 0.85, 0.8), arriba: ARRIBA },
+      { nombre: 'Panel trasero (puertos)', dir: v(-1, 0.22, 0.18), arriba: ARRIBA },
+      { nombre: 'Borde de abajo (SATA y cabezales)', dir: v(0.35, 0.5, 1), arriba: ARRIBA },
+      { nombre: 'Borde derecho (24 pines y USB)', dir: v(1, 0.45, -0.1), arriba: ARRIBA },
     ],
   },
 };

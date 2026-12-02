@@ -45,3 +45,8 @@ dentro del simulador.
   (<https://storage-asset.msi.com/datasheet/vga/ca/GeForce-RTX-5060-8G-SHADOW-2X-OC.pdf>).
 - ARCTIC Freezer 36: ficha técnica (<https://www.arctic.de/media/6b/50/57/1709195123/Spec_Sheet_Freezer_36_EN.pdf>) y
   plano a escala 1:2 (<https://support.arctic.de/products/freezer-36r4/techdocs/Freezer%2036%20-%202D%20Drawing.pdf>).
+- ASUS PRIME B850M-A WIFI: plano de la placa del manual del fabricante, sección 1.2 "Motherboard layout"
+  (<https://gzhls.at/blob/ldb/f/c/5/e/1c2b14c5f2818eeadefee9505aa38a0a548f.pdf>), la página del producto
+  (<https://www.asus.com/motherboards-components/motherboards/prime/prime-b850m-a-wifi/>) y una foto de producto
+  (<https://c1.neweggimages.com/ProductImageCompressAll1280/13-119-761-01.jpg>) para lo que el plano no dibuja: el
+  disipador de los VRM, los condensadores y los adornos de la serigrafía. La placa del simulador no lleva logos.

@@ -1,9 +1,8 @@
-// Texturas hechas en código (canvas): PCB con pistas y serigrafía, pines del socket, tapete antiestático y cartón.
-// No se carga ninguna imagen externa. Los textos de serigrafía son solo nombres que trae el documento.
+// Texturas hechas en código (canvas): pines del socket, tapete antiestático, cartón, rótulos y etiquetas (el PCB de la
+// placa está en placa.ts). No se carga ninguna imagen externa.
 import * as THREE from 'three';
-import { PLACA_CM } from './medidas';
 
-function lienzo(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function lienzo(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -12,7 +11,7 @@ function lienzo(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, g];
 }
 
-function textura(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+export function textura(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -20,78 +19,12 @@ function textura(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
 }
 
 /** Generador pseudoaleatorio con semilla (siempre el mismo dibujo). */
-function azar(semilla: number) {
+export function azar(semilla: number) {
   let s = semilla;
   return () => {
     s = (s * 16807) % 2147483647;
     return s / 2147483647;
   };
-}
-
-/** Serigrafía: texto, posición en cm de la placa (x a la derecha, z hacia el usuario). */
-export interface Rotulo {
-  texto: string;
-  x: number;
-  z: number;
-  tam?: number;
-  giro?: number;
-}
-
-/** PCB oscuro con pistas, vías y la serigrafía dada. */
-export function texturaPcb(rotulos: Rotulo[]): THREE.CanvasTexture {
-  const N = 2048;
-  const [c, g] = lienzo(N, N);
-  const px = (cm: number) => ((cm + PLACA_CM / 2) / PLACA_CM) * N;
-  g.fillStyle = '#14181c';
-  g.fillRect(0, 0, N, N);
-  // Variación suave del laminado
-  const grad = g.createRadialGradient(N * 0.4, N * 0.35, 50, N * 0.5, N * 0.5, N * 0.8);
-  grad.addColorStop(0, 'rgba(40,48,56,0.35)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, N, N);
-  // Pistas: tramos rectos con quiebres a 45°
-  const r = azar(7);
-  g.lineCap = 'round';
-  for (let i = 0; i < 520; i++) {
-    let x = r() * N;
-    let y = r() * N;
-    g.strokeStyle = r() < 0.5 ? 'rgba(46,56,64,0.9)' : 'rgba(34,42,49,0.9)';
-    g.lineWidth = 1.5 + r() * 2.5;
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let k = 0; k < 3; k++) {
-      const largo = 40 + r() * 220;
-      const dir = Math.floor(r() * 8) * (Math.PI / 4);
-      x += Math.cos(dir) * largo;
-      y += Math.sin(dir) * largo;
-      g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-  // Vías
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = 'rgba(120,128,136,0.55)';
-    g.beginPath();
-    g.arc(r() * N, r() * N, 2 + r() * 2, 0, Math.PI * 2);
-    g.fill();
-  }
-  // Serigrafía
-  g.fillStyle = '#c9cfd6';
-  g.textBaseline = 'middle';
-  for (const t of rotulos) {
-    g.save();
-    g.translate(px(t.x), px(t.z));
-    g.rotate(t.giro ?? 0);
-    g.font = `600 ${Math.round((t.tam ?? 0.42) * (N / PLACA_CM))}px "Segoe UI", Arial, sans-serif`;
-    g.fillText(t.texto, 0, 0);
-    g.restore();
-  }
-  // Borde
-  g.strokeStyle = 'rgba(160,168,176,0.5)';
-  g.lineWidth = 6;
-  g.strokeRect(3, 3, N - 6, N - 6);
-  return textura(c);
 }
 
 /** Campo de pines dorados del socket (LGA). */

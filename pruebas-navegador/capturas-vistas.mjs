@@ -1,6 +1,6 @@
 // Capturas de vistas 3D para revisar a ojo (escritorio de frente y de atras, cables ordenados, chasis con y sin
 // "ver a traves", arrastre sobre el 3D y volver de paso). Uso, despues de npm run build:
-//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer]
+//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer | --placa]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -116,6 +116,50 @@ try {
     await captura('o-gpu-desde-abajo');
     await girar(0.1, 0.45);
     await captura('p-gpu-desde-arriba');
+    process.exit(0);
+  }
+
+  if (process.argv.includes('--placa')) {
+    // La placa en cada paso donde se trabaja sobre ella (mesa), entera desde arriba y montada en el chasis
+    const rueda = async (pasos) => {
+      const r = await js(`(() => { const b = document.querySelector('.escena-3d').getBoundingClientRect(); return { x: b.x + b.width/2, y: b.y + b.height/2 }; })()`);
+      await raton('mouseMoved', r.x, r.y, 0);
+      for (let i = 0; i < Math.abs(pasos); i++) {
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: r.x, y: r.y, deltaX: 0, deltaY: pasos > 0 ? -240 : 240 });
+        await esperar(120);
+      }
+      await esperar(900);
+    };
+    await abrir('armado-guiado-2');
+    await captura('pa-paso2-socket');
+    await abrir('armado-guiado-3');
+    await captura('pb-paso3-memorias');
+    await rueda(-4);
+    await captura('pc-placa-entera');
+    await abrir('armado-guiado-4');
+    await captura('pd-paso4-m2');
+    // Sin el disipador de la M.2_1 (queda boca arriba en el tapete) y, en el paso 5, con el SSD fijado y el disipador puesto
+    await clic('[data-accion="m2-disipador-fuera"]');
+    await esperar(900);
+    await acercarA('M2_1', 0);
+    await captura('pd2-m2-sin-disipador');
+    await abrir('armado-guiado-5');
+    await acercarA('M2_1', 1);
+    await captura('pd3-ssd-puesto');
+    await abrir('armado-guiado-7');
+    await captura('pe-paso7-chasis');
+    await abrir('armado-guiado-11');
+    await clic('[data-accion="organizar"]');
+    await esperar(800);
+    await captura('pf-paso11-cables');
+    await acercarA('chasis-placa', 3);
+    await captura('pg-chasis-de-cerca');
+    // Borde derecho (24 pines y USB internos, con sus cables por el pasacables) y los puertos traseros en el escritorio
+    await acercarA('frontal', 2);
+    await captura('ph-cables-borde-derecho');
+    await abrir('armado-guiado-12');
+    await acercarA('puertos', 0);
+    await captura('pi-escritorio-puertos');
     process.exit(0);
   }
 

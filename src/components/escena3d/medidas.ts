@@ -1,7 +1,9 @@
-// Distribución de la placa y de la mesa en 3D, en centímetros. Sigue el mismo orden que el dibujo 2D (zonas.ts):
-// socket arriba a la izquierda, memorias a su derecha, M.2 y PCIe abajo. Es un modelo esquemático: las piezas tienen
-// proporciones reales de su formato (micro-ATX 24,4 cm, DIMM, M.2 2280, PCIe ×16), no las cotas exactas de la placa.
-// Ejes de la placa: x a la derecha, z hacia el usuario (abajo en el dibujo 2D), y hacia arriba desde el PCB.
+// Distribución de la placa y de la mesa en 3D, en centímetros. La placa es la ASUS PRIME B850M-A WIFI: las posiciones
+// salen del plano del manual del fabricante (sección 1.2, "Motherboard layout", a escala sobre la placa de 24,4 cm) y
+// lo que el plano no trae (agujeros de montaje, disipadores) de una foto de producto, usada solo para medir.
+// Ejes de la placa: x a la derecha (el panel trasero a la izquierda), z hacia el usuario (abajo en el plano), y hacia
+// arriba desde el PCB, con el origen en el centro. Un punto del plano a (a, b) cm de la esquina de arriba a la
+// izquierda queda en x = a − 12,2 y z = b − 12,2. La vista 2D (zonas.ts) sigue siendo un esquema.
 
 export const PLACA_CM = 24.4;
 export const GROSOR_PCB = 0.16;
@@ -16,17 +18,41 @@ export const DISIPADOR_M2_FUERA = { x: 14, z: 21 };
 /** Altura del PCB sobre el tapete cuando la placa está sobre la caja. */
 export const ALTURA_PLACA = CAJA.alto + 0.05;
 
-export const SOCKET = { x: -3.7, z: -5.2, marcoX: 5.6, marcoZ: 6.4, pines: 4.0 };
-export const PALANCA = { x: SOCKET.x + 3.2, zBisagra: SOCKET.z + 3.2, largo: 6.2 };
-/** Soportes del disipador: rieles arriba y abajo del socket. */
-export const SOPORTES = { zArriba: SOCKET.z - 4.5, zAbajo: SOCKET.z + 4.5, ancho: 6.6 };
+/** Socket AM5: centro del marco de carga (plano: 13,2 × 7,5 cm), marco de 4,9 × 7,0 cm y campo de contactos. */
+export const SOCKET = { x: 1.0, z: -4.7, marcoX: 4.9, marcoZ: 7.0, pines: 4.0 };
+/** Palanca del socket: va por el lado derecho, con la bisagra abajo y el gancho arriba. */
+export const PALANCA = { x: SOCKET.x + 2.85, zBisagra: SOCKET.z + 3.05, largo: 6.0 };
+/** Soportes del disipador: arriba y abajo del socket, en los agujeros de AM5 (54 × 90 mm). */
+export const SOPORTES = { zArriba: SOCKET.z - 4.5, zAbajo: SOCKET.z + 4.5, ancho: 7.2 };
 
-/** Ranuras DIMM, en el orden A1, A2, B1, B2. */
-export const DIMM = { xs: [3.0, 4.15, 5.45, 6.6], zCentro: -4.75, largo: 13.3, ancho: 0.62 };
+/** Ranuras DIMM, en el orden A1, A2, B1, B2 (plano: de 18,47 a 21,89 cm, cada 0,89 cm). */
+export const DIMM = { xs: [6.64, 7.53, 8.43, 9.32], zCentro: -4.84, largo: 13.3, ancho: 0.62 };
 export const RANURAS_DIMM = ['A1', 'A2', 'B1', 'B2'] as const;
 
-export const M2 = { x0: -8.6, largo: 8.6, ancho: 2.2, zs: { M2_1: 1.0, M2_2: 5.3, M2_3: 9.9 } as Record<string, number> };
-export const PCIE = { x0: -10.9, largo: 8.9, ancho: 0.75, zs: { PCIE_SUP: 3.4, PCIE_INF: 8.0 } as Record<string, number> };
+/**
+ * Ranuras M.2: el conector queda a la derecha y la tarjeta se extiende hacia −x hasta el separador del tornillo
+ * (80 mm). `conector` es la x de la boca del conector; `zs`, el centro de cada ranura.
+ */
+export const M2 = {
+  largo: 8.0,
+  ancho: 2.2,
+  conector: { M2_1: -0.33, M2_2: -0.33, M2_3: 10.8 } as Record<string, number>,
+  zs: { M2_1: 2.26, M2_2: 8.48, M2_3: 9.04 } as Record<string, number>,
+};
+/** Disipador de la M.2_1: centro, tamaño y alto de su cara de arriba sobre el PCB. */
+export const DISIPADOR_M2 = { x: -3.67, z: 2.15, largo: 9.83, ancho: 2.25, alto: 1.1 };
+/** Ranuras PCIe ×16 (plano: de 4,05 a 13,06 cm, la de arriba PCIe 5.0 y la de abajo 4.0, tres slots más abajo). */
+export const PCIE = { x0: -8.15, largo: 9.0, ancho: 0.8, zs: { PCIE_SUP: 4.05, PCIE_INF: 10.18 } as Record<string, number> };
+
+/**
+ * Conectores de la placa: centro (x, z) en la placa, medidos en el plano. EPS8 es CPU_12V_1, CHA_FAN es CHA_FAN2
+ * (abajo), USB3 es el cabezal U5G_89, USBC el U5G_C10, AUDIO el F_AUDIO y PANEL el F_PANEL.
+ */
+export const CONECTORES = {
+  EPS8: [-6.28, -11.52], EPS4: [-7.8, -11.52], CPU_OPT: [3.01, -11.65], CPU_FAN: [5.61, -11.88], AIO_PUMP: [5.61, -11.1],
+  ATX24: [11.52, -4.11], USB3: [11.52, -0.05], USBC: [11.47, 2.09],
+  AUDIO: [-9.79, 11.74], CHA_FAN: [-1.21, 11.7], CHA_FAN3: [0.02, 11.7], CHA_FAN1: [-9.3, 2.58], PANEL: [11.29, 11.6],
+} satisfies Record<string, [number, number]>;
 
 // --- Chasis (pasos 6 a 11) -------------------------------------------------------------------------------------
 // Corsair FRAME 4000D RS visto de lado, sin el panel de vidrio: atrás a la izquierda (−x), frente a la derecha (+x),
@@ -35,22 +61,31 @@ export const CHASIS3D = { largo: 46, alto: 48, ancho: 23, cubierta: 11 };
 /** Bandeja de la placa (pared del fondo) y altura de los separadores. */
 export const BANDEJA_Z = -CHASIS3D.ancho / 2 + 2;
 export const SEPARADOR = 0.6;
-/** Placa montada: su origen (PCB) en el mundo. Queda parada: x igual, z de la placa → −y, y de la placa → +z. */
-export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 2 + PLACA_CM / 2, y: CHASIS3D.alto - 3.5 - PLACA_CM / 2, z: BANDEJA_Z + SEPARADOR + GROSOR_PCB };
+/** Placa montada: su origen (PCB) en el mundo. Queda parada: x igual, z de la placa → −y, y de la placa → +z. El borde
+ *  trasero queda a 0,8 cm del panel trasero, para que el escudo de puertos (que viene puesto en la placa) llene la
+ *  abertura del panel. */
+export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 0.8 + PLACA_CM / 2, y: CHASIS3D.alto - 3.5 - PLACA_CM / 2, z: BANDEJA_Z + SEPARADOR + GROSOR_PCB };
+/** Escudo de puertos traseros, puesto de fábrica (en la placa): plano a 0,75 cm del borde y la abertura ATX de
+ *  15,9 × 4,45 cm. */
+export const ESCUDO_IO = { x: -PLACA_CM / 2 - 0.75, z0: -12.5, z1: 3.4, y0: -0.6, y1: 3.85 };
 /** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta. */
 export const FUENTE = { largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8 };
 /** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y.
  *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. Medidas sobre las fotos de
  *  MSI: el conector de 8 pines está a 12,9 cm del soporte y la pestaña del tornillo a 10,9 cm de alto (la tarjeta es
- *  más alta que el soporte). */
-export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -13.6, conector8: 12.9, soporte: 10.9 };
-/** Posición de los agujeros de montaje de la placa (y de los separadores del chasis). */
-export const AGUJEROS: [number, number][] = [[-11.4, -11.3], [11.3, -11.3], [-11.4, 9.0], [11.3, 9.0], [1.9, 9.0], [-11.4, 2.0]];
+ *  más alta que el soporte). El soporte queda 0,2 cm por dentro del panel trasero, y los contactos de la tarjeta a
+ *  4,25 cm del soporte, donde empieza la ranura PCIe. */
+export const GPU = { largo: 19.7, alto: 12.0, grosor: 4.0, x0: -12.4, conector8: 12.9, soporte: 10.9 };
+/** Agujeros de montaje de la placa (y separadores del chasis), medidos en la foto: tres arriba, tres a la altura de
+ *  la PCIe superior y dos abajo. */
+export const AGUJEROS: [number, number][] = [
+  [-8.81, -11.57], [4.34, -11.4], [11.33, -11.57], [-11.02, 4.04], [4.2, 4.2], [11.29, 4.2], [-11.02, 8.63], [4.2, 10.59],
+];
 
-/** Panel de puertos traseros de la placa, visto desde atrás del chasis (en coordenadas del chasis). */
+/** Abertura de los puertos traseros en el panel del chasis (en coordenadas del chasis): la del escudo de la placa. */
 export const PUERTOS_TRASEROS = {
-  yMin: PLACA_EN_CHASIS.y - 1.0, yMax: PLACA_EN_CHASIS.y + 9.8,
-  zMin: PLACA_EN_CHASIS.z, zMax: PLACA_EN_CHASIS.z + 3.4,
+  yMin: PLACA_EN_CHASIS.y - ESCUDO_IO.z1, yMax: PLACA_EN_CHASIS.y - ESCUDO_IO.z0,
+  zMin: PLACA_EN_CHASIS.z + ESCUDO_IO.y0, zMax: PLACA_EN_CHASIS.z + ESCUDO_IO.y1,
 };
 
 // --- Escritorio (paso 12) y encendido (13 a 15) -------------------------------------------------------------------
@@ -78,6 +113,8 @@ const en = (padre: Padre) => (x: number, y: number, z: number, w: number, h: num
 const enPlaca = en('placa');
 const enMesa = en('mesa');
 const enChasis = en('chasis');
+const enConector = (id: keyof typeof CONECTORES, y: number, w: number, h: number, d: number) =>
+  enPlaca(CONECTORES[id][0], y, CONECTORES[id][1], w, h, d);
 
 /** Zonas en 3D, con los mismos ids que el dibujo 2D. */
 export const ZONAS_3D: Record<string, Caja3D> = {
@@ -88,23 +125,24 @@ export const ZONAS_3D: Record<string, Caja3D> = {
   GPU8: en('gpu')(GPU.x0 + GPU.conector8, GPU.alto + 0.4, 0.6, 2.6, 1.4, 1.6),
   // Escritorio: salidas de la GPU, panel trasero de la placa, UPS y botón de encendido (arriba, al frente)
   GPU_DP: en('gpu')(GPU.x0 - 0.45, 4.6, 0.6, 0.9, 7.0, 1.6),
-  PLACA_VIDEO: enChasis(-CHASIS3D.largo / 2 - 0.3, PUERTOS_TRASEROS.yMax - 2.6, PLACA_EN_CHASIS.z + 1.7, 0.8, 2.4, 2.4),
-  USB_TORRE: enChasis(-CHASIS3D.largo / 2 - 0.3, PUERTOS_TRASEROS.yMin + 4.2, PLACA_EN_CHASIS.z + 1.7, 0.8, 3.6, 2.8),
+  // Video de la placa (HDMI y DisplayPort, arriba en el panel) y los USB de 5 y 10 Gb/s, más abajo
+  PLACA_VIDEO: enChasis(-CHASIS3D.largo / 2 - 0.3, PLACA_EN_CHASIS.y + 9.99, PLACA_EN_CHASIS.z + 1.55, 0.8, 2.6, 2.6),
+  USB_TORRE: enChasis(-CHASIS3D.largo / 2 - 0.3, PLACA_EN_CHASIS.y + 4.4, PLACA_EN_CHASIS.z + 1.6, 0.8, 3.6, 2.8),
   encender: enChasis(CHASIS3D.largo / 2 - 4, CHASIS3D.alto + 0.4, 5, 3, 1.2, 3),
   UPS: en('escritorio')(UPS3D.x, UPS3D.alto / 2, UPS3D.z, UPS3D.ancho + 1, UPS3D.alto + 1, UPS3D.fondo + 1),
   socket: enPlaca(SOCKET.x, 0.7, SOCKET.z, SOCKET.pines + 0.8, 1.4, SOCKET.pines + 0.8),
   disipador: enPlaca(SOCKET.x, 3, SOCKET.z, 7.5, 6, 8.4),
   ...Object.fromEntries(RANURAS_DIMM.map((r, i) => [r, enPlaca(DIMM.xs[i]!, 0.8, DIMM.zCentro, 0.95, 1.6, DIMM.largo)])),
-  ...Object.fromEntries(Object.entries(M2.zs).map(([id, z]) => [id, enPlaca(M2.x0 + M2.largo / 2, 0.5, z, M2.largo, 1, M2.ancho)])),
+  ...Object.fromEntries(Object.entries(M2.zs).map(([id, z]) => [id, enPlaca(M2.conector[id]! - M2.largo / 2 + 0.36, 0.5, z, M2.largo + 0.72, 1, M2.ancho)])),
   ...Object.fromEntries(Object.entries(PCIE.zs).map(([id, z]) => [id, enPlaca(PCIE.x0 + PCIE.largo / 2, 0.7, z, PCIE.largo, 1.4, 1.1)])),
-  CPU_FAN: enPlaca(-0.7, 0.5, -11.35, 2.2, 1.2, 1.2),
-  CHA_FAN: enPlaca(-1.1, 0.5, 11.6, 2.0, 1.2, 1.1),
-  EPS8: enPlaca(-10.4, 0.7, -11.2, 2.8, 1.4, 1.4),
-  ATX24: enPlaca(11.0, 0.7, -3.6, 1.6, 1.4, 5.6),
-  AUDIO: enPlaca(-9.4, 0.5, 11.6, 2.0, 1.0, 1.0),
-  USBC: enPlaca(-6.8, 0.5, 11.6, 1.6, 1.0, 1.0),
-  USB3: enPlaca(-3.9, 0.5, 11.6, 2.6, 1.0, 1.0),
-  PANEL: enPlaca(1.7, 0.5, 11.6, 2.2, 1.0, 1.0),
+  CPU_FAN: enConector('CPU_FAN', 0.5, 1.5, 1.2, 0.9),
+  CHA_FAN: enConector('CHA_FAN', 0.5, 1.5, 1.2, 1.0),
+  EPS8: enConector('EPS8', 0.7, 2.2, 1.4, 1.3),
+  ATX24: enConector('ATX24', 0.7, 1.4, 1.4, 5.6),
+  AUDIO: enConector('AUDIO', 0.5, 1.8, 1.0, 1.0),
+  USBC: enConector('USBC', 0.5, 1.0, 1.0, 1.7),
+  USB3: enConector('USB3', 0.5, 1.2, 1.0, 2.6),
+  PANEL: enConector('PANEL', 0.5, 1.7, 1.0, 1.0),
 };
 
 /** A dónde mira la cámara para cada zona y desde qué distancia (o un punto fijo del mundo, `centro`). */
@@ -134,6 +172,8 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   M2_2: { zona: 'M2_2', distancia: 26, desde: [0.1, 0.8, 0.6] },
   M2_3: { zona: 'M2_3', distancia: 26, desde: [0.1, 0.8, 0.6] },
   CPU_FAN: { zona: 'CPU_FAN', distancia: 30, desde: [0.3, 0.7, 0.65] },
+  // Los puertos traseros de la placa con la torre en el escritorio, desde atrás (lo usan las capturas de prueba)
+  puertos: { zona: 'PLACA_VIDEO', distancia: 38, desde: [0.25, 0.3, -1] },
 };
 
 /** Enfoque de cada paso (1 a 5 en la mesa, 6 a 11 en el chasis). */

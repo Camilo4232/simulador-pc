@@ -8,16 +8,17 @@ import { componente } from '../../data/componentes';
 import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
-  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, DIMM, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO, FUENTE, GPU, M2, MONITOR,
-  PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
+  ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, CONECTORES, DIMM, DISIPADOR_M2, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO,
+  FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
   crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente,
-  crearMateriales, crearModuloRam, crearPlaca, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
-  type EscritorioModelo, type Materiales, type PlacaModelo,
+  crearMateriales, crearModuloRam, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
+  type EscritorioModelo, type Materiales,
 } from './modelos';
 import { crearFreezer36 } from './freezer';
 import { crearGpu } from './gpu';
+import { crearPlaca, type PlacaModelo } from './placa';
 import { texturaRotulo } from './texturas';
 
 /** Escenas que tienen vista 3D (todas las del armado). */
@@ -189,7 +190,7 @@ export class Mundo {
     // La torre (chasis + placa) se mueve entera al escritorio
     this.torre.add(this.grupoChasis);
     this.escena.add(this.tapete, this.grupoMesa, this.torre, this.grupoEscritorio);
-    this.placa = crearPlaca(m, componente('board').referencia);
+    this.placa = crearPlaca(m);
     this.placaRaiz.add(this.placa.grupo);
     this.torre.add(this.placaRaiz);
     this.gpu.add(crearGpu(m));
@@ -385,21 +386,23 @@ export class Mundo {
       for (const p of this.placa.pestillos[r]!) p.userData.angulo = ocupada ? 0 : 0.55 * (p.userData.lado as number);
     });
 
-    // SSD: en ángulo hasta fijarlo
+    // SSD: en ángulo hasta fijarlo. Los conectores M.2 están a la derecha: el SSD (conector en su x = 0) se da
+    // vuelta y se extiende hacia −x, hasta el separador del tornillo
     const ranuraSsd = RANURAS_M2.find((r) => e.piezas[r]);
     const fijado = !!e.flags['m2-fijar'];
     const manoSsd = enMano('ssd') && !ranuraSsd;
     this.ssd.visible = !!ranuraSsd || manoSsd;
-    const altoSsd = new THREE.Vector3(M2.x0 + 0.3, 5, M2.zs.M2_1!);
-    this.mover(this.ssd, ranuraSsd ? new THREE.Vector3(M2.x0 + 0.3, fijado ? 0.38 : 0.42, M2.zs[ranuraSsd]!) : altoSsd,
-      new THREE.Euler(0, 0, ranuraSsd ? (fijado ? 0 : 0.3) : 0.2), manoSsd, altoSsd);
+    const xSsd = (r: string) => M2.conector[r]! + 0.35;
+    const altoSsd = new THREE.Vector3(xSsd('M2_1'), 5, M2.zs.M2_1!);
+    this.mover(this.ssd, ranuraSsd ? new THREE.Vector3(xSsd(ranuraSsd), fijado ? 0.26 : 0.3, M2.zs[ranuraSsd]!) : altoSsd,
+      new THREE.Euler(0, Math.PI, ranuraSsd ? (fijado ? 0 : 0.3) : 0.2), manoSsd, altoSsd);
 
-    // Disipador de la M.2_1: puesto, o boca arriba sobre el tapete mientras se instala el SSD
+    // Disipador de la M.2_1: puesto (a la misma altura, con o sin SSD debajo), o boca arriba sobre el tapete mientras
+    // se instala el SSD. Boca arriba se apoya en los tornillos, que sobresalen 0,12 cm de la tapa.
     const fuera = !!e.flags['m2-disipador-fuera'] && !fijado;
-    const conSsd = e.piezas.M2_1 && fijado;
     this.mover(this.placa.disipadorM2,
-      fuera ? new THREE.Vector3(DISIPADOR_M2_FUERA.x - CAJA.x, -ALTURA_PLACA + 0.66, DISIPADOR_M2_FUERA.z - CAJA.z)
-        : new THREE.Vector3(M2.x0 + 4.45, conSsd ? 0.62 : 0.06, M2.zs.M2_1!),
+      fuera ? new THREE.Vector3(DISIPADOR_M2_FUERA.x - CAJA.x, -ALTURA_PLACA + DISIPADOR_M2.alto + 0.12, DISIPADOR_M2_FUERA.z - CAJA.z)
+        : new THREE.Vector3(DISIPADOR_M2.x, 0, DISIPADOR_M2.z),
       new THREE.Euler(0, 0, fuera ? Math.PI : 0), false);
     const film = this.placa.disipadorM2.getObjectByName('film');
     if (film) film.visible = !e.flags['m2-plastico'];
@@ -615,14 +618,17 @@ export class Mundo {
     const fuera = (dz: number) => v3(salida.x - 1.5, salida.y, W / 2 - 1.5 - dz);
     // Ordenados: bajan detrás de la bandeja y salen por los pasacables junto al conector
     const atras = v3(salida.x - 2, salida.y, detras);
+    const enConector = (id: keyof typeof CONECTORES, alto: number) => enChasis(CONECTORES[id][0], alto, CONECTORES[id][1]);
+    // Pasacables de goma junto al borde derecho de la placa (centros a 25, 32 y 39 cm del piso): el más cercano
+    const pasaCercano = (y: number) => [25, 32, 39].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
     if (fuente && e.cables['cable-24']) {
-      const fin = enChasis(11.0, 1.4, -3.6);
+      const fin = enConector('ATX24', 1.4);
       tubo(ordenados
-        ? [salida, atras, v3(pasacables, 24, detras), v3(pasacables, 34, detras), v3(pasacables, 34, BANDEJA_Z + 1.4), fin.clone().add(v3(1.6, 0, 0.6)), fin]
+        ? [salida, atras, v3(pasacables, fin.y - 10, detras), v3(pasacables, fin.y, detras), v3(pasacables, fin.y, BANDEJA_Z + 1.4), fin.clone().add(v3(1.6, 0, 0.6)), fin]
         : [salida, fuera(0), v3(salida.x + 4, 17, 10), v3(0, 28, 11), fin.clone().add(v3(-1, -2, 4)), fin], 0.55);
     }
     if (fuente && e.cables['cable-eps']) {
-      const fin = enChasis(-10.4, 1.4, -11.25);
+      const fin = enConector('EPS8', 1.4);
       tubo(ordenados
         ? [salida, atras, v3(-L / 2 + 2.6, 20, detras), v3(-L / 2 + 2.6, H - 2.4, detras), v3(-L / 2 + 3.2, H - 2.4, BANDEJA_Z + 1.2), fin.clone().add(v3(0, 0.8, 0.6)), fin]
         : [salida, fuera(1), v3(-8, 18, 10), v3(-12, 36, 9), fin.clone().add(v3(1, 1, 3)), fin], 0.32);
@@ -633,16 +639,23 @@ export class Mundo {
         ? [salida, atras, v3(pasacables, 14, detras), v3(pasacables, 18, BANDEJA_Z + 1.2), fin.clone().add(v3(0.5, -3, 1.2)), fin]
         : [salida, fuera(2), v3(salida.x + 5, 14, 9), v3(fin.x - 4, fin.y + 3, fin.z + 4), fin], 0.32);
     }
-    // Panel frontal (arriba, al frente) → cabezales del borde inferior de la placa
+    // Panel frontal (arriba, al frente) → cabezales: audio, ventilador y panel en el borde de abajo de la placa; los
+    // USB internos en el borde derecho (entran por el pasacables de al lado)
     const frente = v3(L / 2 - 3, H - 4, W / 2 - 4);
-    const cabezales: Record<string, number> = { AUDIO: -9.4, USBC: -6.8, USB3: -3.9, PANEL: 1.7, CHA_FAN: -1.1 };
+    const cabezales = ['AUDIO', 'USBC', 'USB3', 'PANEL', 'CHA_FAN'] as const;
+    const alDerecho = (id: string) => id === 'USB3' || id === 'USBC';
     (['cable-power', 'cable-usb3', 'cable-usbc', 'cable-audio', 'cable-fans'] as const).forEach((k, i) => {
-      const destino = e.cables[k];
-      if (!destino || cabezales[destino] === undefined) return;
-      const fin = enChasis(cabezales[destino]!, 0.9, 11.6);
+      const destino = cabezales.find((c) => c === e.cables[k]);
+      if (!destino) return;
+      const fin = enConector(destino, 0.9);
       const inicio = k === 'cable-fans' ? v3(L / 2 - 4, 25, -2) : frente.clone().add(v3(0, -i * 0.4, 0));
+      const pasa = pasaCercano(fin.y);
+      const ordenado = alDerecho(destino)
+        ? [inicio, v3(L / 2 - 4.5, inicio.y, detras), v3(L / 2 - 4.5, pasa, detras), v3(pasacables, pasa, detras), v3(pasacables, pasa, BANDEJA_Z + 1.2),
+          v3(pasacables - 1.2, fin.y, BANDEJA_Z + 1.6), fin.clone().add(v3(0.9, 0, 0.5)), fin]
+        : [inicio, v3(L / 2 - 4.5, inicio.y, detras), v3(L / 2 - 4.5, 13.5, detras), v3(fin.x, 13.5, detras), v3(fin.x, 15, BANDEJA_Z + 1.2), fin.clone().add(v3(0, -1, 0.4)), fin];
       tubo(ordenados
-        ? [inicio, v3(L / 2 - 4.5, inicio.y, detras), v3(L / 2 - 4.5, 13.5, detras), v3(fin.x, 13.5, detras), v3(fin.x, 15, BANDEJA_Z + 1.2), fin.clone().add(v3(0, -1, 0.4)), fin]
+        ? ordenado
         : [inicio, v3(fin.x + 6, 30 - i, 9 + i * 0.6), fin.clone().add(v3(0, -2.5, 2.5)), fin], k === 'cable-fans' ? 0.16 : 0.13, k === 'cable-power' ? gris : negro);
     });
   }

@@ -1,16 +1,13 @@
-// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: placa micro-ATX
-// (24,4 cm), Freezer 36 (159 mm de alto, 4 heatpipes, 2 ventiladores de 120 mm), SSD M.2 2280, módulos DDR5.
-// El resto son proporciones de cada formato, en esquema.
+// Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: SSD M.2 2280,
+// módulos DDR5. El resto son proporciones de cada formato, en esquema. Las piezas modeladas en detalle tienen su propio
+// archivo: placa.ts (ASUS B850M-A), gpu.ts (RTX 5060) y freezer.ts (Freezer 36).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { FREEZER_TORNILLOS_X } from './freezer';
 import {
-  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, GROSOR_PCB, M2, MONITOR, PALANCA, PCIE, PLACA_CM,
-  PLACA_EN_CHASIS, PUERTOS_TRASEROS, RANURAS_DIMM, SEPARADOR, SOCKET, SOPORTES, TAPETE, UPS3D,
+  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, MONITOR, PCIE, PLACA_CM, PLACA_EN_CHASIS, PUERTOS_TRASEROS,
+  SEPARADOR, TAPETE, UPS3D,
 } from './medidas';
-import {
-  texturaCaja, texturaEtiqueta, texturaGrabado, texturaMalla, texturaPcb, texturaPines, texturaRotulo, texturaTapete,
-} from './texturas';
+import { texturaCaja, texturaEtiqueta, texturaGrabado, texturaMalla, texturaRotulo, texturaTapete } from './texturas';
 
 export interface Materiales {
   metal: THREE.MeshStandardMaterial;
@@ -55,48 +52,6 @@ function en<T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T 
   return o;
 }
 
-/** Placa plana con un hueco, extruida hacia arriba (marcos del socket y de la placa de carga). */
-function marco(ancho: number, fondo: number, huecoAncho: number, huecoFondo: number, grosor: number, mat: THREE.Material): THREE.Mesh {
-  const s = new THREE.Shape();
-  s.moveTo(-ancho / 2, -fondo / 2);
-  s.lineTo(ancho / 2, -fondo / 2);
-  s.lineTo(ancho / 2, fondo / 2);
-  s.lineTo(-ancho / 2, fondo / 2);
-  s.closePath();
-  const h = new THREE.Path();
-  h.moveTo(-huecoAncho / 2, -huecoFondo / 2);
-  h.lineTo(-huecoAncho / 2, huecoFondo / 2);
-  h.lineTo(huecoAncho / 2, huecoFondo / 2);
-  h.lineTo(huecoAncho / 2, -huecoFondo / 2);
-  h.closePath();
-  s.holes.push(h);
-  const g = new THREE.ExtrudeGeometry(s, { depth: grosor, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
-  g.rotateX(Math.PI / 2);
-  g.translate(0, grosor, 0);
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Disipador de aletas: base y aletas a lo largo de x. */
-function aletas(w: number, h: number, d: number, n: number, mat: THREE.Material, base: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  g.add(bloque(w, h * 0.35, d, base, 0.08));
-  const aleta = new THREE.BoxGeometry(w / n * 0.42, h * 0.65, d * 0.96);
-  aleta.translate(0, h * 0.35 + h * 0.325, 0);
-  const inst = new THREE.InstancedMesh(aleta, mat, n);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < n; i++) {
-    m.makeTranslation(-w / 2 + (w / n) * (i + 0.5), 0, 0);
-    inst.setMatrixAt(i, m);
-  }
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  g.add(inst);
-  return g;
-}
-
 // --- Mesa ---------------------------------------------------------------------------------------------------
 
 export function crearTapete(): THREE.Mesh {
@@ -133,197 +88,6 @@ export function crearBolsa(): THREE.Group {
   g.add(en(bloque(BOLSA.ancho * 0.96, 0.08, 1.2, new THREE.MeshStandardMaterial({ color: 0x8c8189, roughness: 0.5 }), 0.04), 0, 0.25, -BOLSA.fondo / 2 + 1.4));
   g.position.set(BOLSA.x, 0, BOLSA.z);
   return g;
-}
-
-// --- Placa ----------------------------------------------------------------------------------------------------
-
-export interface PlacaModelo {
-  grupo: THREE.Group;
-  palanca: THREE.Group;
-  placaCarga: THREE.Group;
-  soportesPlastico: THREE.Group;
-  soportesFreezer: THREE.Group;
-  disipadorM2: THREE.Group;
-  pestillos: Record<string, [THREE.Object3D, THREE.Object3D]>;
-  /** Posición (en la placa) de cada conector de ventilador, para dibujar el cable. */
-  conectores: Record<string, THREE.Vector3>;
-}
-
-export function crearPlaca(m: Materiales, nombre: string): PlacaModelo {
-  const g = new THREE.Group();
-  const rotulos = [
-    { texto: nombre.toUpperCase(), x: 2.6, z: 9.6, tam: 0.55 },
-    ...RANURAS_DIMM.map((r, i) => ({ texto: r, x: DIMM.xs[i]! - 0.3, z: 2.55, tam: 0.38 })),
-    { texto: 'M.2_1', x: M2.x0 + M2.largo + 0.5, z: M2.zs.M2_1!, tam: 0.38 },
-    { texto: 'M.2_2', x: M2.x0 + M2.largo + 0.5, z: M2.zs.M2_2!, tam: 0.38 },
-    { texto: 'M.2_3', x: M2.x0 + M2.largo + 0.5, z: M2.zs.M2_3!, tam: 0.38 },
-    { texto: 'PCIe 5.0 ×16', x: PCIE.x0 + 0.2, z: PCIE.zs.PCIE_SUP! + 0.95, tam: 0.38 },
-    { texto: 'CPU_FAN', x: -2.6, z: -10.6, tam: 0.34 },
-    { texto: 'CHA_FAN', x: -2.2, z: 10.95, tam: 0.3 },
-  ];
-  const pcb = new THREE.Mesh(
-    new RoundedBoxGeometry(PLACA_CM, GROSOR_PCB, PLACA_CM, 2, 0.05),
-    new THREE.MeshStandardMaterial({ map: texturaPcb(rotulos), roughness: 0.55, metalness: 0.12 }),
-  );
-  pcb.position.y = -GROSOR_PCB / 2;
-  pcb.receiveShadow = true;
-  pcb.castShadow = true;
-  g.add(pcb);
-
-  // Agujeros de montaje
-  const aro = new THREE.TorusGeometry(0.28, 0.07, 8, 20);
-  aro.rotateX(Math.PI / 2);
-  for (const [x, z] of AGUJEROS) g.add(en(new THREE.Mesh(aro, m.metal), x, 0.03, z));
-
-  // Protector de puertos traseros y disipadores de los VRM
-  g.add(en(bloque(2.6, 3.4, 10.8, m.metalOscuro, 0.2), -10.9, 0, -4.4));
-  g.add(en(aletas(6.6, 2.4, 1.6, 14, m.aluminio, m.metalOscuro), -5.2, 0, -10.9));
-  const vrmIzq = aletas(7.8, 2.4, 1.5, 16, m.aluminio, m.metalOscuro);
-  vrmIzq.rotation.y = Math.PI / 2;
-  g.add(en(vrmIzq, -8.6, 0, -5.0));
-  // Bobinas y condensadores junto a los VRM
-  for (let i = 0; i < 6; i++) g.add(en(bloque(0.75, 0.6, 0.75, m.metalOscuro, 0.06), -7.6 + i * 1.0, 0, -9.35));
-  const cond = new THREE.CylinderGeometry(0.26, 0.26, 0.85, 16);
-  cond.translate(0, 0.425, 0);
-  for (let i = 0; i < 5; i++) g.add(en(new THREE.Mesh(cond, m.metal), -7.4, 0, -7.9 + i * 1.3));
-
-  // Conectores de energía
-  g.add(en(bloque(2.6, 1.25, 1.1, m.negro, 0.05), -10.4, 0, -11.25));
-  g.add(en(bloque(1.15, 1.3, 5.4, m.grisClaro, 0.05), 11.0, 0, -3.6));
-  const hueco = new THREE.BoxGeometry(0.34, 0.05, 0.34);
-  const huecos = new THREE.InstancedMesh(hueco, m.chip, 24);
-  const mm = new THREE.Matrix4();
-  for (let i = 0; i < 24; i++) {
-    mm.makeTranslation(11.0 + (i % 2 ? 0.25 : -0.25), 1.31, -3.6 - 2.3 + Math.floor(i / 2) * 0.42);
-    huecos.setMatrixAt(i, mm);
-  }
-  g.add(huecos);
-
-  // Cabezales (ventiladores, panel frontal, USB, audio)
-  const conectores: Record<string, THREE.Vector3> = {
-    CPU_FAN: new THREE.Vector3(-0.7, 0.8, -11.35),
-    CHA_FAN: new THREE.Vector3(-1.1, 0.8, 11.6),
-  };
-  const cabezal = (x: number, z: number, w: number, d: number) => {
-    g.add(en(bloque(w, 0.75, d, m.negro, 0.04), x, 0, z));
-  };
-  cabezal(-0.7, -11.35, 1.1, 0.5);
-  cabezal(-1.1, 11.6, 1.1, 0.5);
-  cabezal(-9.4, 11.6, 1.4, 0.55);
-  cabezal(-6.8, 11.6, 1.1, 0.6);
-  cabezal(-3.9, 11.6, 2.2, 0.8);
-  cabezal(1.7, 11.6, 1.7, 0.55);
-
-  // Disipador del chipset
-  const chipset = bloque(4.8, 0.85, 3.2, m.aluminio, 0.15);
-  g.add(en(chipset, 5.8, 0, 6.0));
-  g.add(en(bloque(3.6, 0.05, 0.25, m.metalOscuro, 0.02), 5.8, 0.85, 6.0));
-
-  // Ranuras PCIe (la superior, reforzada con metal)
-  for (const [id, z] of Object.entries(PCIE.zs)) {
-    const ranura = new THREE.Group();
-    ranura.add(bloque(PCIE.largo, 1.1, PCIE.ancho, m.negro, 0.05));
-    if (id === 'PCIE_SUP') ranura.add(bloque(PCIE.largo + 0.2, 1.0, PCIE.ancho + 0.14, m.metal, 0.06));
-    ranura.add(en(bloque(0.5, 1.25, PCIE.ancho + 0.2, m.grisClaro, 0.05), PCIE.largo / 2 + 0.35, 0, 0));
-    g.add(en(ranura, PCIE.x0 + PCIE.largo / 2, 0, z));
-  }
-
-  // Ranuras M.2: conector a la izquierda y separador para el tornillo a 80 mm
-  const separador = new THREE.CylinderGeometry(0.22, 0.22, 0.35, 12);
-  separador.translate(0, 0.175, 0);
-  for (const z of Object.values(M2.zs)) {
-    g.add(en(bloque(0.55, 0.55, 2.3, m.negro, 0.04), M2.x0 + 0.27, 0, z));
-    g.add(en(new THREE.Mesh(separador, m.dorado), M2.x0 + 0.55 + 8.0, 0, z));
-  }
-
-  // Ranuras DIMM con sus pestillos
-  const pestillos: Record<string, [THREE.Object3D, THREE.Object3D]> = {};
-  RANURAS_DIMM.forEach((r, i) => {
-    const x = DIMM.xs[i]!;
-    g.add(en(bloque(DIMM.ancho, 0.85, DIMM.largo, m.negro, 0.04), x, 0, DIMM.zCentro));
-    const par: THREE.Object3D[] = [];
-    for (const lado of [-1, 1]) {
-      const bis = new THREE.Group();
-      bis.position.set(x, 0.3, DIMM.zCentro + lado * (DIMM.largo / 2 + 0.05));
-      bis.add(en(bloque(DIMM.ancho + 0.1, 1.15, 0.55, m.grisClaro, 0.06), 0, 0, lado * 0.27));
-      bis.userData.lado = lado;
-      g.add(bis);
-      par.push(bis);
-    }
-    pestillos[r] = [par[0]!, par[1]!];
-  });
-
-  // Socket AM5: base con los pines, marco, triángulo dorado, placa de carga y palanca
-  const socket = new THREE.Group();
-  socket.position.set(SOCKET.x, 0, SOCKET.z);
-  socket.add(bloque(SOCKET.pines + 0.5, 0.28, SOCKET.pines + 0.5, m.negro, 0.04));
-  const pines = new THREE.Mesh(new THREE.PlaneGeometry(SOCKET.pines, SOCKET.pines), new THREE.MeshStandardMaterial({ map: texturaPines(), metalness: 0.7, roughness: 0.35 }));
-  pines.rotation.x = -Math.PI / 2;
-  pines.position.y = 0.29;
-  pines.receiveShadow = true;
-  socket.add(pines);
-  socket.add(marco(SOCKET.marcoX, SOCKET.marcoZ, SOCKET.pines + 0.3, SOCKET.pines + 0.3, 0.32, m.metal));
-  const tri = new THREE.Shape();
-  tri.moveTo(0, 0);
-  tri.lineTo(0.8, 0);
-  tri.lineTo(0, -0.8);
-  tri.closePath();
-  const triangulo = new THREE.Mesh(new THREE.ShapeGeometry(tri), m.dorado);
-  triangulo.rotation.x = -Math.PI / 2;
-  triangulo.position.set(-SOCKET.marcoX / 2 + 0.15, 0.36, SOCKET.marcoZ / 2 - 0.15);
-  socket.add(triangulo);
-  g.add(socket);
-
-  const placaCarga = new THREE.Group();
-  placaCarga.position.set(SOCKET.x, 0.34, SOCKET.z - SOCKET.marcoZ / 2 + 0.25);
-  const pc = marco(SOCKET.pines + 0.7, SOCKET.pines + 0.9, SOCKET.pines - 0.6, SOCKET.pines - 0.4, 0.1, m.metal);
-  pc.position.z = (SOCKET.pines + 0.9) / 2;
-  placaCarga.add(pc);
-  g.add(placaCarga);
-
-  const palanca = new THREE.Group();
-  palanca.position.set(PALANCA.x, 0.42, PALANCA.zBisagra);
-  const varilla = new THREE.CylinderGeometry(0.09, 0.09, PALANCA.largo, 10);
-  varilla.rotateX(Math.PI / 2);
-  varilla.translate(0, 0, -PALANCA.largo / 2);
-  const v = new THREE.Mesh(varilla, m.metal);
-  v.castShadow = true;
-  palanca.add(v);
-  const punta = new THREE.CylinderGeometry(0.11, 0.11, 0.9, 10);
-  punta.rotateZ(Math.PI / 2);
-  palanca.add(en(new THREE.Mesh(punta, m.metal), 0.4, 0, -PALANCA.largo));
-  g.add(palanca);
-
-  // Soportes del disipador: los de plástico vienen puestos, arriba y abajo del socket. Los del Freezer 36 son dos
-  // pletinas metálicas que van de arriba abajo, sobre separadores en los agujeros de AM5; la barra del disipador las
-  // cruza y se atornilla a ellas (sus tornillos están a ±31,75 mm del centro).
-  const soportesPlastico = new THREE.Group();
-  const soportesFreezer = new THREE.Group();
-  for (const z of [SOPORTES.zArriba, SOPORTES.zAbajo]) {
-    soportesPlastico.add(en(bloque(SOPORTES.ancho, 0.9, 0.7, m.negro, 0.12), SOCKET.x, 0, z));
-    for (const lado of [-1, 1]) soportesFreezer.add(en(bloque(0.5, 1.55, 0.5, m.metalOscuro, 0.1), SOCKET.x + lado * (FREEZER_TORNILLOS_X - 0.25), 0, z));
-  }
-  for (const lado of [-1, 1]) {
-    soportesFreezer.add(en(bloque(1.1, 0.35, SOPORTES.zAbajo - SOPORTES.zArriba + 1.2, m.metal, 0.08), SOCKET.x + lado * FREEZER_TORNILLOS_X, 1.55, SOCKET.z));
-  }
-  g.add(soportesPlastico, soportesFreezer);
-
-  // Disipador de la M.2_1 (se retira para instalar el SSD)
-  const disipadorM2 = new THREE.Group();
-  const placaAl = bloque(8.9, 0.45, 2.6, m.aluminio, 0.12);
-  placaAl.position.y = 0.18;
-  disipadorM2.add(placaAl);
-  for (let i = 0; i < 5; i++) disipadorM2.add(en(bloque(8.5, 0.04, 0.12, m.metalOscuro, 0.01), 0, 0.63, -0.9 + i * 0.45));
-  const almohadilla = bloque(8.0, 0.12, 2.2, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.9 }), 0.03);
-  almohadilla.position.y = 0.06;
-  disipadorM2.add(almohadilla);
-  const film = bloque(8.1, 0.02, 2.3, new THREE.MeshStandardMaterial({ color: 0x6fb2e8, roughness: 0.3, transparent: true, opacity: 0.85 }), 0.01);
-  film.position.y = 0.04;
-  film.name = 'film';
-  disipadorM2.add(film);
-  g.add(disipadorM2);
-
-  return { grupo: g, palanca, placaCarga, soportesPlastico, soportesFreezer, disipadorM2, pestillos, conectores };
 }
 
 // --- Piezas ---------------------------------------------------------------------------------------------------
@@ -563,7 +327,7 @@ export function crearChasis(m: Materiales): ChasisModelo {
   const frente = en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0);
   const bandeja = en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15);
   const ladoCerrado = en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2);
-  g.add(techo, frente, panelTrasero(chapa, m), bandeja, ladoCerrado);
+  g.add(techo, frente, panelTrasero(chapa), bandeja, ladoCerrado);
   cara([techo], new THREE.Vector3(0, H, 0), new THREE.Vector3(0, 1, 0));
   cara([frente], new THREE.Vector3(L / 2, H / 2, 0), new THREE.Vector3(1, 0, 0));
   // Desde el lado cerrado se ve a través del panel y de la bandeja
@@ -643,8 +407,8 @@ export function crearChasis(m: Materiales): ChasisModelo {
   return { grupo: g, caras, vidrio, separadores, tapas, ventiladores };
 }
 
-/** Panel trasero con sus aberturas (puertos de la placa, slots de expansión y fuente) y el panel de puertos. */
-function panelTrasero(chapa: THREE.Material, m: Materiales): THREE.Group {
+/** Panel trasero con sus aberturas (puertos de la placa, slots de expansión y fuente) y la rejilla del ventilador. */
+function panelTrasero(chapa: THREE.Material): THREE.Group {
   const { largo: L, alto: H, ancho: W } = CHASIS3D;
   const g = new THREE.Group();
   // La forma se dibuja en (−z, y) y se extruye 0,4 cm; al girarla queda en el plano yz del panel trasero
@@ -665,7 +429,9 @@ function panelTrasero(chapa: THREE.Material, m: Materiales): THREE.Group {
   };
   const P = PUERTOS_TRASEROS;
   hueco(P.zMin, P.zMax, P.yMin, P.yMax);
-  hueco(BANDEJA_Z + 0.7, BANDEJA_Z + 11.7, 19.3, 30.2);
+  // Abertura de las tapas de los slots (las mismas medidas que en crearChasis)
+  const ySlot = PLACA_EN_CHASIS.y - PCIE.zs.PCIE_SUP!;
+  hueco(BANDEJA_Z + 0.7, BANDEJA_Z + 11.7, ySlot - 1.2 - 4 * 2.03 - 0.35, ySlot - 1.2 + 1.75 + 0.35);
   hueco(-FUENTE.ancho / 2 + 0.3, FUENTE.ancho / 2 - 0.3, 1.0, 9.2);
   const geo = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false });
   geo.rotateY(Math.PI / 2);
@@ -681,20 +447,7 @@ function panelTrasero(chapa: THREE.Material, m: Materiales): THREE.Group {
   rejilla.rotation.y = -Math.PI / 2;
   rejilla.position.set(-L / 2 - 0.02, (P.yMin + P.yMax) / 2, P.zMax + 7.5);
   g.add(rejilla);
-
-  // Panel de puertos de la placa: video arriba, USB abajo (como en el dibujo 2D)
-  const placaPuertos = new THREE.Mesh(new THREE.BoxGeometry(0.1, P.yMax - P.yMin, P.zMax - P.zMin), m.metalOscuro);
-  placaPuertos.position.set(-L / 2 + 0.15, (P.yMin + P.yMax) / 2, (P.zMin + P.zMax) / 2);
-  g.add(placaPuertos);
-  const puerto = (y: number, z: number, h: number, d: number, mat: THREE.Material) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, d), mat);
-    p.position.set(-L / 2 - 0.05, y, z);
-    g.add(p);
-  };
-  const zc = (P.zMin + P.zMax) / 2;
-  puerto(P.yMax - 2.6, zc, 1.0, 1.6, m.negro); // video de la placa
-  puerto(P.yMax - 4.8, zc, 1.3, 1.6, m.negro); // red
-  for (let i = 0; i < 4; i++) puerto(P.yMin + 2.8 + (i % 2) * 1.5, zc + (i < 2 ? -0.8 : 0.8), 0.6, 1.3, m.grisClaro); // USB
+  // Los puertos de la abertura los pone la placa: su escudo viene montado y llena el hueco
   return g;
 }
 
