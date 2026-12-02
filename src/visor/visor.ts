@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { crearFreezer36 } from '../components/escena3d/freezer';
 import { crearGpu } from '../components/escena3d/gpu';
+import { crearRyzen } from '../components/escena3d/cpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
 import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
@@ -69,6 +70,17 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Arriba (barra de luz)', dir: v(0.35, 1, 0.12), arriba: ARRIBA },
       { nombre: 'Cara sin etiqueta', dir: v(-1, 0.05, 0.02), arriba: ARRIBA },
       { nombre: 'Extremo (grosor y contactos)', dir: v(0.2, 0.15, 1), arriba: ARRIBA },
+    ],
+  },
+  cpu: {
+    crear: (m) => crearRyzen(m, 'AMD Ryzen 5 9600X'),
+    vistas: [
+      // Con el texto derecho (como la foto): la parte de arriba del texto mira a −x
+      { nombre: 'Arriba (texto derecho)', dir: v(0.001, 1, 0), arriba: v(-1, 0, 0) },
+      { nombre: 'Tres cuartos', dir: v(0.7, 0.75, 0.9), arriba: ARRIBA },
+      { nombre: 'Como en la placa', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
+      { nombre: 'Abajo (contactos)', dir: v(0.15, -1, 0.2), arriba: v(0, 0, -1) },
+      { nombre: 'Canto (grosor)', dir: v(1, 0.18, 0.35), arriba: ARRIBA },
     ],
   },
 };

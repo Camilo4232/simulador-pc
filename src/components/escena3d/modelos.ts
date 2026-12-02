@@ -1,8 +1,10 @@
 // Modelos 3D hechos en código (sin archivos externos). Medidas en cm. Las que vienen del documento: SSD M.2 2280.
 // El resto son proporciones de cada formato, en esquema. Las piezas modeladas en detalle tienen su propio archivo:
-// placa.ts (ASUS B850M-A), gpu.ts (RTX 5060), freezer.ts (Freezer 36) y memoria.ts (KLEVV URBANE V RGB).
+// placa.ts (ASUS B850M-A), gpu.ts (RTX 5060), freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB) y cpu.ts
+// (Ryzen 5 9600X).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { crearRyzen } from './cpu';
 import { crearKlevv } from './memoria';
 import {
   AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, MONITOR, PCIE, PLACA_CM, PLACA_EN_CHASIS, PUERTOS_TRASEROS,
@@ -95,35 +97,18 @@ export function crearBolsa(): THREE.Group {
 
 /** Procesador AM5 (o el Intel de prueba, rectangular). El triángulo dorado queda en la esquina (-x, +z) sin girar. */
 export function crearCpu(m: Materiales, intel: boolean, lineas: string[]): THREE.Group {
+  // La AMD es la Ryzen 5 9600X del armado, modelada en detalle (cpu.ts); la Intel es la pieza de prueba, en esquema
+  if (!intel) return crearRyzen(m, lineas.join(' '));
   const g = new THREE.Group();
-  const [w, d] = intel ? [3.75, 4.5] : [4.0, 4.0];
+  const [w, d] = [3.75, 4.5];
   g.add(bloque(w, 0.12, d, m.sustrato, 0.03));
   const ihs = new THREE.Shape();
-  const a = (intel ? 3.0 : 3.4) / 2;
-  const b = (intel ? 3.6 : 3.4) / 2;
+  const a = 3.0 / 2;
+  const b = 3.6 / 2;
   ihs.moveTo(-a, -b);
   ihs.lineTo(a, -b);
-  if (intel) {
-    ihs.lineTo(a, b);
-  } else {
-    // Recortes laterales del IHS de AM5
-    for (const z of [-0.9, 0.5]) {
-      ihs.lineTo(a, z);
-      ihs.lineTo(a - 0.45, z);
-      ihs.lineTo(a - 0.45, z + 0.5);
-      ihs.lineTo(a, z + 0.5);
-    }
-    ihs.lineTo(a, b);
-  }
+  ihs.lineTo(a, b);
   ihs.lineTo(-a, b);
-  if (!intel) {
-    for (const z of [0.5, -0.9]) {
-      ihs.lineTo(-a, z + 0.5);
-      ihs.lineTo(-a + 0.45, z + 0.5);
-      ihs.lineTo(-a + 0.45, z);
-      ihs.lineTo(-a, z);
-    }
-  }
   ihs.closePath();
   const geo = new THREE.ExtrudeGeometry(ihs, { depth: 0.32, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
   geo.rotateX(-Math.PI / 2);

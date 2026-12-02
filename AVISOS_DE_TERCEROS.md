@@ -53,3 +53,6 @@ dentro del simulador.
 - KLEVV URBANE V RGB DDR5: medidas del fabricante (138,95 × 42,5 × 8,2 mm) y fotos de la reseña de TechPowerUp
   (<https://www.techpowerup.com/review/klevv-urbane-v-ddr5-7600-32-gb-cl36/>) para la forma del disipador. El módulo del
   simulador no lleva el logo de la marca.
+- AMD Ryzen 5 9600X: medidas del formato AM5 (40 × 40 mm) y la foto de la reseña de TechPowerUp
+  (<https://www.techpowerup.com/review/amd-ryzen-5-9600x/>) para el contorno del IHS y dónde va lo impreso. La CPU del
+  simulador no lleva los logos de AMD ni de Ryzen, y los números de lote son inventados.
