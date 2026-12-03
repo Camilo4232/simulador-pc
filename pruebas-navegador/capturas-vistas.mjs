@@ -1,6 +1,6 @@
 // Capturas de vistas 3D para revisar a ojo (escritorio de frente y de atras, cables ordenados, chasis con y sin
 // "ver a traves", arrastre sobre el 3D y volver de paso). Uso, despues de npm run build:
-//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer | --placa | --perifericos]
+//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer | --placa | --perifericos | --ups]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -223,6 +223,27 @@ try {
     await abrir('armado-guiado-11');
     await acercarA('fuente', 0);
     await captura('fd-paso11-cables');
+    process.exit(0);
+  }
+
+  if (process.argv.includes('--ups')) {
+    // La UPS en el paso 12 con los cables conectados: de frente, desde atrás (suelto y ordenado) y encendida (paso 13)
+    await abrir('armado-guiado-12');
+    for (const [item, z] of [['cable-monitor', 'GPU_DP'], ['tablet', 'USB_TORRE'], ['combo', 'USB_TORRE'], ['cable-torre', 'UPS']]) {
+      await clic(`[data-pieza="${item}"]`);
+      const p = await zona(z);
+      await clicEn(p.x, p.y);
+    }
+    await acercarA('ups', 0);
+    await captura('ua-ups-frente');
+    await acercarA('ups-atras', 0);
+    await captura('ub-ups-atras');
+    await clic('[data-accion="ordenar-escritorio"]');
+    await esperar(900);
+    await captura('uc-ups-atras-ordenado');
+    await abrir('armado-guiado-13');
+    await acercarA('ups', 2);
+    await captura('ud-ups-encendida');
     process.exit(0);
   }
 

@@ -20,6 +20,7 @@ import { crearNv3 } from '../components/escena3d/ssd';
 import { crearVentilador120 } from '../components/escena3d/ventilador';
 import { mouse, teclado } from '../components/escena3d/combo';
 import { tableta } from '../components/escena3d/tableta';
+import { crearUps } from '../components/escena3d/ups';
 
 interface Vista {
   nombre: string;
@@ -167,6 +168,16 @@ Object.assign(PIEZAS, {
       { nombre: 'Tres cuartos', dir: v(0.5, 0.6, 0.9), arriba: ARRIBA },
       { nombre: 'Frente', dir: v(0, 0.25, 1), arriba: ARRIBA },
       { nombre: 'Costado', dir: v(1, 0.3, 0.3), arriba: ARRIBA },
+    ],
+  },
+  ups: {
+    // El frente mira hacia +z; el cable de poder termina sobre la mesa, atrás
+    crear: () => crearUps('Wattana ST-U-1200 Ultra').grupo,
+    vistas: [
+      { nombre: 'Frente', dir: v(0, 0.1, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.75, 0.4, 1), arriba: ARRIBA },
+      { nombre: 'Atrás', dir: v(0, 0.08, -1), arriba: ARRIBA },
+      { nombre: 'Costado', dir: v(1, 0.15, 0.02), arriba: ARRIBA },
     ],
   },
   ventilador: {

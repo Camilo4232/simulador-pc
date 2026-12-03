@@ -111,7 +111,8 @@ export const MONITOR = { x: -4, z: -22, ancho: 59.8, alto: 33.6, centroY: 31 };
  * MONITOR.z, con z hacia el usuario): 24,6 × 19 cm, y su borde de adelante 6,3 cm delante de la pantalla.
  */
 export const BASE_MONITOR = { ancho: 24.6, fondo: 19.04, alto: 1.25, frente: 7.5 };
-export const UPS3D = { x: -62, z: -8, ancho: 15, alto: 23, fondo: 36 };
+/** UPS Wattana ST-U-1200 Ultra: 15,5 × 21,5 × 33,5 cm (ficha de Castor Data; el modelo está en ups.ts). */
+export const UPS3D = { x: -62, z: -8, ancho: 15.5, alto: 21.5, fondo: 33.5 };
 /** La pantalla HTML (BIOS) se dibuja a este tamaño en píxeles y se escala al monitor. */
 export const PANTALLA_PX = { ancho: 800, alto: 450 };
 
@@ -182,6 +183,9 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   teclado: { zona: 'UPS', distancia: 46, desde: [0.45, 0.55, 0.9], centro: [MONITOR.x + 22, 2, 17] },
   // La tableta desde adelante a la izquierda (a su izquierda está la UPS), para ver el cable y la presilla del lápiz
   tableta: { zona: 'UPS', distancia: 40, desde: [-0.4, 0.8, 0.5], centro: [MONITOR.x - 38, 1, 9] },
+  // La UPS de cerca: de frente a la derecha (luces y botón) y desde atrás (tomas, ventilador y cables)
+  ups: { zona: 'UPS', distancia: 62, desde: [0.55, 0.38, 1] },
+  'ups-atras': { zona: 'UPS', distancia: 62, desde: [0.4, 0.42, -1] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   caja: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   bolsa: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },

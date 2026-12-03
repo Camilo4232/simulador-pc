@@ -22,7 +22,6 @@ import { crearCx650 } from './fuente';
 import { crearGpu } from './gpu';
 import { crearPlaca, type PlacaModelo } from './placa';
 import { mapaTrenzado } from './acabados';
-import { texturaRotulo } from './texturas';
 
 /** Escenas que tienen vista 3D (todas las del armado). */
 export type Escena3DId = 'mesa' | 'chasis' | 'escritorio' | 'encendido';
@@ -120,7 +119,6 @@ export class Mundo {
   readonly pantallaDom: HTMLDivElement;
   private readonly rotores: THREE.Object3D[] = [];
   private readonly lucesRam: THREE.MeshStandardMaterial[] = [];
-  private readonly texUps: { encendida: THREE.Texture; apagada: THREE.Texture };
   private encendido = false;
   /** "Ver a través": la cara de la torre que mira hacia la cámara se vuelve transparente. */
   private rayosX = true;
@@ -189,7 +187,6 @@ export class Mundo {
     this.tapete = crearTapete();
     this.escritorio = crearEscritorio(m, { monitor: componente('monitor').referencia, ups: componente('ups').referencia });
     this.grupoEscritorio.add(this.escritorio.grupo, this.cablesEscritorio);
-    this.texUps = { encendida: texturaRotulo('EN LÍNEA', 512, 180), apagada: texturaRotulo('— — —', 512, 180) };
     // La torre (chasis + placa) se mueve entera al escritorio
     this.torre.add(this.grupoChasis);
     this.escena.add(this.tapete, this.grupoMesa, this.torre, this.grupoEscritorio);
@@ -514,12 +511,8 @@ export class Mundo {
     const on = this.encendido;
     // El monitor muestra la BIOS (HTML) solo encendido y con señal de video conectada
     this.pantallaCss.visible = on && !!e.cables['cable-monitor'];
-    const upsMat = this.escritorio.upsPantalla.material as THREE.MeshStandardMaterial;
-    const tex = on ? this.texUps.encendida : this.texUps.apagada;
-    if (upsMat.map !== tex) {
-      upsMat.map = tex;
-      upsMat.needsUpdate = true;
-    }
+    // La UPS prende su luz verde de línea (no tiene pantalla: tres luces)
+    (this.escritorio.upsLuz.material as THREE.MeshStandardMaterial).emissiveIntensity = on ? 0.7 : 0;
     const led = this.chasis.grupo.getObjectByName('led-encendido') as THREE.Mesh | undefined;
     // El aro del botón se prende blanco, como en el FRAME 4000D
     if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0xdfe9ff : 0x000000);
@@ -595,9 +588,15 @@ export class Mundo {
       // Cable de poder: del enchufe de la fuente (atrás, abajo) a la UPS
       const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, FUENTE.y + FUENTE.enchufe.y, FUENTE.enchufe.z));
       const toma = this.escritorio.tomaUps;
+      // Clavija NEMA 5-15P metida en la toma con batería de la UPS: el cable sale de su cola, 3 cm hacia atrás
+      const clavija = new THREE.Mesh(new RoundedBoxGeometry(2.6, 2.3, 3, 3, 0.45), negro);
+      clavija.position.copy(toma).add(v3(0, 0, -1.5));
+      clavija.castShadow = true;
+      this.cablesEscritorio.add(clavija);
+      const cola = fuera(toma, 3);
       tubo(ordenados
-        ? [enchufe, fuera(enchufe, 2.5), v3(enchufe.x, 0.5, enchufe.z - 2.5), v3(enchufe.x, 0.5, F + 1.8), v3(toma.x, 0.5, F + 1.8), v3(toma.x, 0.5, toma.z - 2.5), fuera(toma, 2.5), toma]
-        : [enchufe, v3(enchufe.x, 2, enchufe.z - 7), v3(20, 1, -40), v3(toma.x + 10, 1, toma.z - 9), v3(toma.x, toma.y - 6, toma.z - 4), toma], 0.45);
+        ? [enchufe, fuera(enchufe, 2.5), v3(enchufe.x, 0.5, enchufe.z - 2.5), v3(enchufe.x, 0.5, F + 1.8), v3(toma.x, 0.5, F + 1.8), v3(toma.x, 0.5, toma.z - 6.5), fuera(toma, 4.2), cola]
+        : [enchufe, v3(enchufe.x, 2, enchufe.z - 7), v3(20, 1, -40), v3(toma.x + 10, 0.8, toma.z - 12), v3(toma.x + 1, 0.8, toma.z - 7.5), fuera(toma, 4.4), cola], 0.45);
     }
     if (ordenados) {
       // Amarres de velcro sobre el haz de cables

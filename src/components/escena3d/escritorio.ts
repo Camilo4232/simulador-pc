@@ -1,22 +1,24 @@
 // Escritorio del paso 12, hecho en código: mesa de madera, monitor ASUS ProArt PA278QGV (en detalle en monitor.ts),
-// teclado y mouse Logitech MK540 (en detalle en combo.ts), tableta Wacom One M (en tableta.ts) y la UPS. Lo que el
-// documento no trae (forma de la UPS) es esquema. Sin logos: las marcas van solo como texto.
+// teclado y mouse Logitech MK540 (en detalle en combo.ts), tableta Wacom One M (en tableta.ts) y la UPS Wattana
+// ST-U-1200 Ultra (en ups.ts). Sin logos: las marcas van solo como texto.
 //
 // Ejes del escritorio: x a lo ancho, y hacia arriba desde la superficie, z hacia quien mira (el monitor en −z).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mapasGrano, repetida, texturaDibujada, texturaMadera } from './acabados';
+import { repetida, texturaMadera } from './acabados';
 import { MONITOR, UPS3D } from './medidas';
 import { mouse, teclado } from './combo';
 import { crearPa278qgv } from './monitor';
 import type { Materiales } from './modelos';
 import { PUERTO_TABLETA, tableta } from './tableta';
+import { crearUps } from './ups';
 
 export interface EscritorioModelo {
   grupo: THREE.Group;
   /** Pantalla del monitor (negra mientras está apagado). */
   pantalla: THREE.Mesh;
-  upsPantalla: THREE.Mesh;
+  /** Luz verde de línea de la UPS (se prende con el equipo encendido). */
+  upsLuz: THREE.Mesh;
   /** Puntos (en el mundo) de donde salen los cables: entrada DisplayPort del monitor, tableta y UPS. */
   entradaMonitor: THREE.Vector3;
   salidaTableta: THREE.Vector3;
@@ -44,62 +46,7 @@ function en<T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T 
 
 // La tableta Wacom One M está en detalle en tableta.ts (medidas de Wacom y su foto oficial).
 
-// --- UPS ----------------------------------------------------------------------------------------------------------
-
-function ups(nombre: string): { grupo: THREE.Group; pantalla: THREE.Mesh } {
-  const g = new THREE.Group();
-  const { ancho: A, alto: H, fondo: F } = UPS3D;
-  const { normal, rugosidad } = mapasGrano(1 / 20);
-  const plastico = new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.05, roughness: 0.6, normalMap: normal, roughnessMap: rugosidad });
-  plastico.normalScale.set(0.3, 0.3);
-  const brillo = new THREE.MeshPhysicalMaterial({ color: 0x0b0c0e, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 });
-  // Cuerpo y frente de piano negro, un poco más alto y ancho
-  g.add(bloque(A - 0.4, H - 0.2, F - 1.4, plastico, 0.6));
-  const frente = bloque(A, H, 1.6, brillo, 0.6);
-  frente.position.z = F / 2 - 0.8;
-  g.add(frente);
-  // Rejillas de ventilación en los costados (ranuras horizontales)
-  const ranura = new THREE.BoxGeometry(0.06, 0.32, 10);
-  const ranuras = new THREE.InstancedMesh(ranura, new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 1 }), 24);
-  const mm = new THREE.Matrix4();
-  for (let i = 0; i < 24; i++) {
-    const lado = i < 12 ? -1 : 1;
-    mm.makeTranslation(lado * (A / 2 - 0.18), 4 + (i % 12) * 0.9, -4);
-    ranuras.setMatrixAt(i, mm);
-  }
-  g.add(ranuras);
-  // Pantalla LCD (la textura la cambia mundo.ts: "EN LÍNEA" o rayas) con su marco, y el botón de encendido
-  const pantalla = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
-  pantalla.position.set(0, H - 6, F / 2 + 0.02);
-  g.add(pantalla);
-  g.add(en(bloque(10, 4.2, 0.08, new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.3, metalness: 0.4 }), 0.3), 0, H - 8.1, F / 2 - 0.03));
-  const boton = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.3, 32), new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.7, roughness: 0.3 }));
-  boton.rotation.x = Math.PI / 2;
-  boton.position.set(0, H - 11.5, F / 2 + 0.12);
-  g.add(boton);
-  const anillo = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 8, 40), new THREE.MeshStandardMaterial({ color: 0x4cc26a, emissive: 0x153a1f, roughness: 0.4 }));
-  anillo.position.set(0, H - 11.5, F / 2 + 0.05);
-  g.add(anillo);
-  const textoNombre = texturaDibujada(`ups-${nombre}`, 1024, 128, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#c9ccd1';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = '600 62px "Segoe UI", Arial, sans-serif';
-    c.fillText(nombre, w / 2, h / 2);
-  });
-  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.5), new THREE.MeshStandardMaterial({ map: textoNombre, transparent: true, roughness: 0.4 }));
-  rotulo.position.set(0, 4, F / 2 + 0.02);
-  g.add(rotulo);
-  // Atrás: tomacorrientes (donde llega el cable de la torre) y ventilador
-  const tomas = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.7 });
-  for (const [dx, dy] of [[3, H - 4], [-3, H - 4], [3, H - 9], [-3, H - 9]] as const) {
-    const t = bloque(3.6, 3.2, 0.3, tomas, 0.3);
-    t.position.set(dx, dy - 1.6, -F / 2 - 0.1);
-    g.add(t);
-  }
-  return { grupo: g, pantalla };
-}
+// La UPS Wattana ST-U-1200 Ultra está en detalle en ups.ts (medida en las fotos de producto).
 
 /** Escritorio (paso 12): mesa, monitor ProArt de 27", teclado y mouse, tableta y UPS. */
 export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups: string }): EscritorioModelo {
@@ -128,17 +75,19 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
   tab.position.set(x - 36.5, 0, 15);
   g.add(tab);
 
-  const u = ups(nombres.ups);
+  // La UPS, con su cable de poder colgando por el borde de atrás de la mesa
+  const u = crearUps(nombres.ups, -4 - 84 / 2 - UPS3D.z);
   u.grupo.position.set(UPS3D.x, 0, UPS3D.z);
   g.add(u.grupo);
 
   return {
     grupo: g,
     pantalla: mon.pantalla,
-    upsPantalla: u.pantalla,
+    upsLuz: u.luz,
     entradaMonitor: mon.entrada.clone().add(new THREE.Vector3(x, 0, z)),
     // El cable de la tableta sale de la cola del enchufe USB-C (1,4 cm), en el canto de atrás
     salidaTableta: PUERTO_TABLETA.clone().add(tab.position).add(new THREE.Vector3(0, 0, -1.4)),
-    tomaUps: new THREE.Vector3(UPS3D.x + 3, UPS3D.alto - 4, UPS3D.z - UPS3D.fondo / 2),
+    // Cara de la toma con batería donde se enchufa la torre (atrás, arriba a la izquierda vista desde atrás)
+    tomaUps: u.toma.clone().add(u.grupo.position),
   };
 }

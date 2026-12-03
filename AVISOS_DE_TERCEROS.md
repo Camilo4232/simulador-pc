@@ -87,3 +87,9 @@ dentro del simulador.
   (<https://chromeunboxed.com/wacom-one-m-2023-review-the-wireless-wonder-for-aspiring-chromebook-artists/>) para la
   grilla de cruces, la luz, el borde blanco, la presilla y el lápiz. Las fotos se usaron solo para medir; la tableta del
   simulador no lleva el logo de la marca.
+- UPS Wattana ST-U-1200 Ultra: medidas de la ficha de Castor Data (15,5 × 33,5 × 21,5 cm,
+  <https://www.castordata.com.co/shop/st-u-1200-ultra-ups-interactiva-wattana-1200va-110vac-7046>) y las fotos de
+  producto de Clones y Periféricos (frente, atrás y costado,
+  <https://clonesyperifericos.com/comprar/ups-wattana-interactiva-st-u-1200-ultra/>) para la forma, las luces, el
+  botón, los hoyuelos, las ranuras, el ventilador, los puertos y las tomas. Las fotos se usaron solo para medir; la UPS
+  del simulador no lleva el logo de la marca, que va solo como texto.

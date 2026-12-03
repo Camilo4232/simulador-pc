@@ -77,7 +77,8 @@ En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre
 - **Escritorio (paso 12):** el monitor ProArt de 27", el teclado y el mouse MK540, la Wacom One M y la UPS. La misma
   torre, cerrada y girada para ver su parte trasera, con los puertos de la placa, las salidas de la GPU y el enchufe
   de la fuente. Se enciende con el botón de arriba de la torre.
-- **Encendido (pasos 13 a 15):** giran los ventiladores, la memoria enciende su luz y la UPS dice "EN LÍNEA". La BIOS
+- **Encendido (pasos 13 a 15):** giran los ventiladores, la memoria enciende su luz y la UPS prende su luz verde de
+  línea (en la vista 2D dice "EN LÍNEA"). La BIOS
   real, con sus botones (EXPO, Guardar y salir), se ve dentro de la pantalla del monitor 3D.
 
 - Funciona igual que el 2D: arrastrar la pieza del inventario a la zona verde, o clic en la pieza y clic en la zona.
