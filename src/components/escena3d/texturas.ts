@@ -96,27 +96,6 @@ export function texturaCaja(nombre: string): THREE.CanvasTexture {
   return textura(c);
 }
 
-/** Malla metálica del chasis: chapa oscura con agujeros en tresbolillo. */
-export function texturaMalla(): THREE.CanvasTexture {
-  const N = 256;
-  const [c, g] = lienzo(N, N);
-  g.fillStyle = '#2a2d31';
-  g.fillRect(0, 0, N, N);
-  g.fillStyle = '#0b0c0e';
-  const paso = 16;
-  for (let y = 0; y < N + paso; y += paso) {
-    for (let x = 0; x < N + paso; x += paso) {
-      const dx = (y / paso) % 2 ? paso / 2 : 0;
-      g.beginPath();
-      g.arc(x + dx, y, paso * 0.32, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  const t = textura(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
 /** Rótulo de texto claro sobre fondo oscuro (nombre de la fuente o de la tarjeta gráfica). */
 export function texturaRotulo(texto: string, ancho = 1024, alto = 192): THREE.CanvasTexture {
   const [c, g] = lienzo(ancho, alto);

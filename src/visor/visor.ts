@@ -13,6 +13,10 @@ import { crearMateriales, type Materiales } from '../components/escena3d/modelos
 import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
 import { crearNv3 } from '../components/escena3d/ssd';
+import { crearCx650 } from '../components/escena3d/fuente';
+import { crearVentilador120 } from '../components/escena3d/ventilador';
+import { mouse, tableta, teclado } from '../components/escena3d/escritorio';
+import { crearChasis } from '../components/escena3d/chasis';
 
 interface Vista {
   nombre: string;
@@ -102,6 +106,54 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
     ],
   },
 };
+
+Object.assign(PIEZAS, {
+  chasis: {
+    crear: (m: Materiales) => crearChasis(m).grupo,
+    vistas: [
+      { nombre: 'Frente (malla y ventiladores)', dir: v(1, 0.15, 0.25), arriba: ARRIBA },
+      { nombre: 'Lado del vidrio', dir: v(0.35, 0.25, 1), arriba: ARRIBA },
+      { nombre: 'Atrás', dir: v(-1, 0.2, 0.35), arriba: ARRIBA },
+      { nombre: 'Arriba (techo y puertos)', dir: v(0.5, 1, 0.4), arriba: ARRIBA },
+    ],
+  },
+  perifericos: {
+    crear: () => {
+      const g = new THREE.Group();
+      const t = teclado();
+      const m = mouse();
+      m.position.set(30, 0.15, 2);
+      const w = tableta();
+      w.position.set(-42, 0, 0);
+      g.add(t, m, w);
+      return g;
+    },
+    vistas: [
+      { nombre: 'Arriba', dir: v(0, 1, 0.35), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.5, 0.6, 0.9), arriba: ARRIBA },
+      { nombre: 'Frente', dir: v(0, 0.25, 1), arriba: ARRIBA },
+      { nombre: 'Costado', dir: v(1, 0.3, 0.3), arriba: ARRIBA },
+    ],
+  },
+  fuente: {
+    crear: (m: Materiales) => crearCx650(m, 'Corsair CX650', 12.5),
+    vistas: [
+      { nombre: 'Costado (etiqueta, hacia el vidrio)', dir: v(0.15, 0.2, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos (frente, salida de cables)', dir: v(0.9, 0.5, 0.8), arriba: ARRIBA },
+      { nombre: 'Atrás (enchufe y panal)', dir: v(-1, 0.25, -0.35), arriba: ARRIBA },
+      { nombre: 'Abajo (ventilador)', dir: v(0.3, -1, 0.35), arriba: ARRIBA },
+    ],
+  },
+  ventilador: {
+    crear: () => crearVentilador120(),
+    vistas: [
+      { nombre: 'Toma de aire', dir: v(1, 0.1, 0.12), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.8, 0.4, 0.8), arriba: ARRIBA },
+      { nombre: 'Salida (brazos)', dir: v(-1, 0.1, 0.15), arriba: ARRIBA },
+      { nombre: 'Canto', dir: v(0.1, 0.2, 1), arriba: ARRIBA },
+    ],
+  },
+});
 
 const opciones = new URLSearchParams(location.hash.slice(1).replace(/^[^&]*&?/, ''));
 const id = location.hash.slice(1).split('&')[0] || 'gpu';

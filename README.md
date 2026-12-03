@@ -156,7 +156,10 @@ automáticas.
   - `zonas.ts`, con las coordenadas de cada ranura y conector, y `Escena`, que pone encima del dibujo las zonas donde se
     sueltan las piezas. Las zonas del chasis se calculan desde las de la placa, así coinciden con el dibujo.
 - `escena3d/` tiene la vista 3D: `medidas.ts` (distribución en cm), `texturas.ts` (PCB, pines y tapete dibujados
-  en canvas), `modelos.ts` (cada pieza), `mundo.ts` (cámara, luces, zonas y animaciones según el estado del armado) y
+  en canvas), `modelos.ts` (cada pieza; las modeladas en detalle tienen su archivo: `placa.ts`, `cpu.ts`, `memoria.ts`, `ssd.ts`,
+  `freezer.ts`, `gpu.ts`, `fuente.ts` (Corsair CX650), `chasis.ts` (FRAME 4000D RS), `ventilador.ts` (RS120) y
+  `escritorio.ts` (monitor, teclado y mouse, tableta y UPS)), `acabados.ts` (grano, metal cepillado, chapa perforada,
+  funda trenzada y madera, dibujados en canvas), `mundo.ts` (cámara, luces, zonas y animaciones según el estado del armado) y
   `Escena3D.tsx`, que la monta en React.
 - `IconoPieza` tiene el ícono de cada pieza (inventario y fichas).
 - El resto son el inventario arrastrable, las fichas de componentes, las etiquetas de estado y los checklists.

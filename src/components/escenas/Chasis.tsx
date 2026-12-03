@@ -35,16 +35,42 @@ function Gpu({ y, nombre }: { y: number; nombre: string }) {
   );
 }
 
-/** Fuente vista de lado, dentro de la cubierta: ventilador hacia abajo (rejilla en el borde inferior). */
+/** Fuente vista de lado, dentro de la cubierta: la etiqueta del costado (como en 3D) y la rejilla del ventilador, que
+ *  mira hacia abajo. */
 function Fuente({ nombre }: { nombre: string }) {
   const f = Z['chasis-fuente']!;
+  const cx650 = /CX650/i.test(nombre);
+  const [marca, ...resto] = nombre.split(' ');
+  const e = { x: f.x + 12, y: f.y + 8, w: f.w - 24, h: f.h - 22 };
   return (
     <g filter={M.sombra}>
+      <defs>
+        <pattern id="p-franjas-fuente" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
+          <rect width="9" height="9" fill="#0d0e10" />
+          <rect width="3" height="9" fill="#24272b" />
+        </pattern>
+      </defs>
       <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={6} fill={M.oscuro} stroke="#0c0d0f" strokeWidth={2} />
-      <rect x={f.x + 10} y={f.y + f.h - 12} width={f.w - 20} height={8} rx={2} fill={M.rejilla} />
-      <rect x={f.x + 16} y={f.y + 16} width={f.w - 32} height={34} rx={4} fill="#121315" stroke="#3b3e43" />
-      <text x={f.x + f.w / 2} y={f.y + 38} fontSize={15} textAnchor="middle" fill="#e6e8ea" fontWeight={700}>{nombre}</text>
-      <text x={f.x + f.w / 2} y={f.y + 70} fontSize={11} textAnchor="middle" fill="#b9bdc2">ventilador hacia abajo ↓</text>
+      {/* rejilla del ventilador, en la cara de abajo (se ve de canto) */}
+      <rect x={f.x + 10} y={f.y + f.h - 10} width={f.w - 20} height={7} rx={2} fill={M.rejilla} />
+      {/* etiqueta: fondo con franjas, modelo grande y la franja clara con los datos */}
+      <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={3} fill="url(#p-franjas-fuente)" stroke="#2f3236" />
+      <rect x={e.x} y={e.y + e.h * 0.76} width={e.w} height={e.h * 0.24} fill="#e3e4e6" />
+      {cx650 ? (
+        <>
+          <text x={e.x + 10} y={e.y + 13} fontSize={8} fontWeight={700} fill="#f2f3f4" letterSpacing={1}>{(marca ?? '').toUpperCase()}</text>
+          <text x={e.x + 8} y={e.y + 36} fontSize={25} fontWeight={800} fill="#f2f3f4">{resto.join(' ')}</text>
+          <text x={e.x + 10} y={e.y + 47} fontSize={7.5} fontWeight={600} fill="#c9a15a">80 PLUS BRONZE</text>
+        </>
+      ) : (
+        <text x={e.x + 10} y={e.y + 36} fontSize={16} fontWeight={800} fill="#f2f3f4">{nombre}</text>
+      )}
+      <text x={e.x + 10} y={e.y + e.h - 6} fontSize={8} fill="#2a2c30">ventilador hacia abajo ↓</text>
+      {Array.from({ length: 14 }, (_, i) => (
+        <rect key={i} x={e.x + e.w - 70 + i * 4.4} y={e.y + e.h * 0.76 + 3} width={i % 3 ? 1.6 : 2.6} height={e.h * 0.24 - 6} fill="#1b1c1f" />
+      ))}
+      {/* salida de cables con su pasacables */}
+      <circle cx={f.x + f.w - 40} cy={f.y + 6} r={7} fill="#0b0b0c" stroke="#3b3e43" />
     </g>
   );
 }
@@ -92,9 +118,10 @@ export function Chasis({ e, libre }: { e: ArmadoEstado; libre: boolean }) {
         );
       })}
 
-      {/* Frente: malla y 3 ventiladores RS120 */}
-      <rect x={760} y={60} width={130} height={410} rx={6} fill={M.malla} stroke="#3b3e43" />
+      {/* Frente: 3 ventiladores RS120 detrás de la chapa perforada */}
+      <rect x={760} y={60} width={130} height={410} rx={6} fill="#0d0e10" />
       {[135, 265, 395].map((y) => <VentiladorFrente key={y} cx={825} cy={y} r={52} girando={!!e.flags.encendido} />)}
+      <rect x={760} y={60} width={130} height={410} rx={6} fill={M.malla} opacity={0.75} stroke="#3b3e43" />
       <text x={825} y={486} fontSize={11} textAnchor="middle" fill="#b9bdc2">3 × RS120</text>
 
       {/* Separadores para micro-ATX */}

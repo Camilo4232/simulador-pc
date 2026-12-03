@@ -19,6 +19,7 @@ import {
 import { crearFreezer36 } from './freezer';
 import { crearGpu } from './gpu';
 import { crearPlaca, type PlacaModelo } from './placa';
+import { mapaTrenzado } from './acabados';
 import { texturaRotulo } from './texturas';
 
 /** Escenas que tienen vista 3D (todas las del armado). */
@@ -535,7 +536,8 @@ export class Mundo {
     }
     this.escena.updateMatrixWorld(true);
     const punto = (zona: string) => this.zonas.get(zona)?.golpe.getWorldPosition(new THREE.Vector3()) ?? null;
-    const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.7 });
+    // Cables de goma: lisos y con un poco de brillo
+    const negro = new THREE.MeshPhysicalMaterial({ color: 0x131416, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.5 });
     const tubo = (puntos: THREE.Vector3[], radio: number) => {
       const t = new THREE.Mesh(geometriaTubo(ordenados ? conEsquinas(puntos) : puntos, radio), negro);
       t.castShadow = true;
@@ -606,7 +608,9 @@ export class Mundo {
     const pasacables = PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4;
     const largoFuente = fuente === 'test-psu-450' ? 14 : FUENTE.largo;
     const salida = v3(FUENTE.x + largoFuente + 0.4, 0.8 + FUENTE.alto - 2.2, 1.5);
-    const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.75 });
+    // Los cables de la fuente llevan funda trenzada; los del panel frontal, la funda lisa
+    const negro = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.68, normalMap: mapaTrenzado() });
+    negro.normalScale.set(0.9, 0.9);
     const gris = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6 });
     const tubo = (puntos: THREE.Vector3[], radio: number, mat = negro) => {
       const t = new THREE.Mesh(geometriaTubo(puntos, radio), mat);
