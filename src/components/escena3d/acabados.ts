@@ -249,3 +249,74 @@ export function texturaTapaVentilador(): THREE.CanvasTexture {
     return t;
   });
 }
+
+/**
+ * Funda trenzada de un cable: mapa de normales con dos hilos cruzados a ±45°, que pasan uno sobre otro. Con UV donde
+ * una unidad mide lo mismo a lo largo y alrededor del cable (geometriaTubo las ajusta así).
+ */
+export function mapaTrenzado(): THREE.CanvasTexture {
+  return guardado('trenzado', () => {
+    const N = 128;
+    const k = 4; // hilos por repetición en cada sentido
+    const alt = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const a = ((x + y) / N) * k;
+        const b = ((x - y + N) / N) * k;
+        const ia = Math.floor(a);
+        const ib = Math.floor(b);
+        const pa = Math.sin((a - ia) * Math.PI);
+        const pb = Math.sin((b - ib) * Math.PI);
+        // Tejido de canasta: en celdas alternas va arriba un hilo o el otro
+        const arribaA = (ia + ib) % 2 === 0;
+        alt[y * N + x] = arribaA ? 0.55 + pa * 0.45 - pb * 0.1 : 0.55 + pb * 0.45 - pa * 0.1;
+      }
+    }
+    return mapaNormales(alt, N, 3.2);
+  });
+}
+
+/** Madera clara del escritorio: vetas largas a lo largo de u, con nudos suaves. Color (sRGB) que se repite. */
+export function texturaMadera(): THREE.CanvasTexture {
+  return guardado('madera', () => {
+    const W = 1024;
+    const H = 256;
+    const [c, g] = lienzo(W, H);
+    const r = azar(97);
+    const ondas = ruido(256, 8, 101);
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        // Las vetas se ondulan apenas con un ruido que se repite (sin costura en u ni en v)
+        const o = ondas[(y % 256) * 256 + Math.floor((x / W) * 256)]!;
+        const v = y / H + o * 0.08;
+        const veta = Math.sin(v * Math.PI * 2 * 22 + Math.sin((x / W) * Math.PI * 2 * 2) * 1.2);
+        const fina = Math.sin(v * Math.PI * 2 * 90) * 0.5;
+        const t = 0.5 + veta * 0.22 + fina * 0.07 + (r() - 0.5) * 0.05;
+        const i = (y * W + x) * 4;
+        img.data[i] = 182 - t * 40;
+        img.data[i + 1] = 144 - t * 38;
+        img.data[i + 2] = 104 - t * 32;
+        img.data[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  });
+}
+
+/** Etiqueta con fondo propio (no transparente): `dibujar` pinta sobre un canvas de ancho × alto. */
+export function texturaDibujada(clave: string, ancho: number, alto: number, dibujar: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  return guardado(clave, () => {
+    const [c, g] = lienzo(ancho, alto);
+    dibujar(g, ancho, alto);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  });
+}

@@ -20,6 +20,8 @@ export const M = {
   aletasH: 'url(#p-aletas-h)',
   rejilla: 'url(#p-rejilla)',
   malla: 'url(#p-malla)',
+  madera: 'url(#p-madera)',
+  piano: 'url(#g-piano)',
   esd: 'url(#p-esd)',
   sombra: 'url(#f-sombra)',
   sombraSuave: 'url(#f-sombra-suave)',
@@ -117,12 +119,30 @@ export function Defs() {
         <rect width="9" height="9" fill="#2a2c30" />
         <circle cx="4.5" cy="4.5" r="2.4" fill="#0e0f11" />
       </pattern>
-      {/* Malla frontal del chasis */}
-      <pattern id="p-malla" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="8" height="8" fill="#26282c" />
-        <rect width="8" height="2" fill="#3b3e43" />
-        <rect width="2" height="8" fill="#3b3e43" />
+      {/* Malla frontal del chasis: chapa perforada con agujeros redondos en tresbolillo (deja ver lo que hay detrás) */}
+      <pattern id="p-malla" width="7" height="6" patternUnits="userSpaceOnUse">
+        <path d="M0 0 H7 V6 H0 Z M3.5 3 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M0 0 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M7 0 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M0 6 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z M7 6 m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0 Z"
+          fill="#2e3136" fillRule="evenodd" />
       </pattern>
+      {/* Madera clara del escritorio: vetas largas y onduladas */}
+      <pattern id="p-madera" width="420" height="60" patternUnits="userSpaceOnUse">
+        <rect width="420" height="60" fill="#c9a77f" />
+        <path d="M0 8 C 80 4, 160 14, 240 9 S 380 4, 420 8" stroke="#b38f66" strokeWidth="3" fill="none" opacity="0.7" />
+        <path d="M0 22 C 100 26, 180 16, 260 21 S 360 28, 420 22" stroke="#bd9a71" strokeWidth="1.5" fill="none" />
+        <path d="M0 34 C 60 30, 150 40, 230 35 S 350 30, 420 34" stroke="#ad8960" strokeWidth="2.2" fill="none" opacity="0.6" />
+        <path d="M0 48 C 90 52, 200 44, 280 49 S 380 54, 420 48" stroke="#b8956b" strokeWidth="1.2" fill="none" />
+        <ellipse cx="300" cy="35" rx="16" ry="3.5" fill="none" stroke="#a98458" strokeWidth="1.2" opacity="0.6" />
+      </pattern>
+      <linearGradient id="g-piano" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#3a3d42" />
+        <stop offset="0.35" stopColor="#141518" />
+        <stop offset="0.7" stopColor="#0b0c0e" />
+        <stop offset="1" stopColor="#25272b" />
+      </linearGradient>
+      <linearGradient id="g-aspa" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#4a4e54" />
+        <stop offset="1" stopColor="#202226" />
+      </linearGradient>
       {/* Tapete antiestático de la mesa */}
       <pattern id="p-esd" width="50" height="50" patternUnits="userSpaceOnUse">
         <rect width="50" height="50" fill="#5d6166" />
@@ -146,39 +166,47 @@ export function Defs() {
   );
 }
 
-/** Ventilador visto de frente: marco cuadrado, aspas curvas y buje. */
+/** Ventilador visto de frente (RS120): marco cuadrado con esquinas redondeadas, pared circular, 9 aspas curvas y buje. */
 export function VentiladorFrente({ cx, cy, r, girando = false }: { cx: number; cy: number; r: number; girando?: boolean }) {
-  const aspas = 7;
+  const aspas = 9;
   return (
     <g filter={M.sombraSuave}>
-      <rect x={cx - r * 1.08} y={cy - r * 1.08} width={r * 2.16} height={r * 2.16} rx={r * 0.18} fill="#1c1e21" stroke="#3a3d42" strokeWidth={2} />
+      <rect x={cx - r * 1.08} y={cy - r * 1.08} width={r * 2.16} height={r * 2.16} rx={r * 0.12} fill="#17181b" stroke="#2f3236" strokeWidth={2} />
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => (
-        <circle key={`${sx}${sy}`} cx={cx + sx! * r * 0.9} cy={cy + sy! * r * 0.9} r={r * 0.07} fill="#4a4d52" />
+        <g key={`${sx}${sy}`}>
+          <circle cx={cx + sx! * r * 0.9} cy={cy + sy! * r * 0.9} r={r * 0.09} fill="#0e0f11" stroke="#3a3d42" strokeWidth={1} />
+          <circle cx={cx + sx! * r * 0.9} cy={cy + sy! * r * 0.9} r={r * 0.035} fill="#55595f" />
+        </g>
       ))}
-      <circle cx={cx} cy={cy} r={r} fill="#101113" />
+      <circle cx={cx} cy={cy} r={r * 1.0} fill="#0b0c0d" />
+      <circle cx={cx} cy={cy} r={r * 0.99} fill="none" stroke="#33363b" strokeWidth={r * 0.04} />
       <g className={girando ? 'girando' : undefined} style={{ transformOrigin: `${cx}px ${cy}px` }}>
         {Array.from({ length: aspas }, (_, i) => (
           <path
             key={i}
-            d={`M ${cx} ${cy - r * 0.25} C ${cx + r * 0.35} ${cy - r * 0.55}, ${cx + r * 0.75} ${cy - r * 0.55}, ${cx + r * 0.92} ${cy - r * 0.12} C ${cx + r * 0.6} ${cy - r * 0.18}, ${cx + r * 0.3} ${cy - r * 0.08}, ${cx} ${cy - r * 0.25} Z`}
-            fill="#3c3f44"
-            stroke="#56595e"
-            strokeWidth={1}
+            d={`M ${cx + r * 0.05} ${cy - r * 0.3} C ${cx + r * 0.32} ${cy - r * 0.62}, ${cx + r * 0.7} ${cy - r * 0.66}, ${cx + r * 0.95} ${cy - r * 0.28} C ${cx + r * 0.68} ${cy - r * 0.3}, ${cx + r * 0.36} ${cy - r * 0.2}, ${cx + r * 0.05} ${cy - r * 0.3} Z`}
+            fill="url(#g-aspa)"
+            stroke="#5a5e64"
+            strokeWidth={0.8}
             transform={`rotate(${(360 / aspas) * i} ${cx} ${cy})`}
           />
         ))}
       </g>
-      <circle cx={cx} cy={cy} r={r * 0.3} fill="url(#g-buje)" stroke="#55595f" strokeWidth={1.5} />
+      <circle cx={cx} cy={cy} r={r * 0.32} fill="url(#g-buje)" stroke="#45484d" strokeWidth={1.5} />
+      <circle cx={cx} cy={cy} r={r * 0.21} fill="none" stroke="#6b6f75" strokeWidth={1} opacity={0.8} />
     </g>
   );
 }
 
-/** Cable trenzado: curva oscura con un brillo encima. */
+/** Cable con funda trenzada: curva oscura con dos hilos cruzados encima (el tejido) y un brillo. */
 export function CableTrenzado({ d, grosor = 6 }: { d: string; grosor?: number }) {
+  const paso = Math.max(3, grosor * 0.7);
   return (
     <g filter={M.sombraSuave}>
-      <path d={d} stroke="#16171a" strokeWidth={grosor} fill="none" strokeLinecap="round" />
-      <path d={d} stroke="#4b4f55" strokeWidth={grosor * 0.35} fill="none" strokeLinecap="round" strokeDasharray="3 4" />
+      <path d={d} stroke="#121315" strokeWidth={grosor} fill="none" strokeLinecap="round" />
+      <path d={d} stroke="#3a3d42" strokeWidth={grosor * 0.7} fill="none" strokeDasharray={`${paso * 0.5} ${paso * 0.5}`} opacity={0.55} />
+      <path d={d} stroke="#2a2c30" strokeWidth={grosor * 0.7} fill="none" strokeDasharray={`${paso * 0.5} ${paso * 0.5}`} strokeDashoffset={paso * 0.5} opacity={0.5} />
+      <path d={d} stroke="#6a6e74" strokeWidth={Math.max(0.8, grosor * 0.16)} fill="none" strokeLinecap="round" opacity={0.45} transform={`translate(0 ${-grosor * 0.18})`} />
     </g>
   );
 }

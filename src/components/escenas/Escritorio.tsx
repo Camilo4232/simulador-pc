@@ -2,6 +2,34 @@ import type { ArmadoEstado } from '../../logic/armado';
 import { CableTrenzado, Defs, M, curva } from './Defs';
 import { ESCRITORIO, type Zona } from './zonas';
 
+/** Teclas del MK540 en el dibujo: filas de la distribución en español (anchos en unidades), en x de 214 a 452. */
+const FILAS_2D: number[][] = [
+  [1, -1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, -0.25, 1, 1, 1, -0.25, 1, 1, 1, 1],
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, -0.25, 1, 1, 1, -0.25, 1, 1, 1, 1],
+  [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, -0.25, 1, 1, 1, -0.25, 1, 1, 1, 1],
+  [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.25, -3.5, 1, 1, 1],
+  [1.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75, -1.25, 1, -1.25, 1, 1, 1, 1],
+  [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25, -0.25, 1, 1, 1, -0.25, 2, 1],
+];
+const TECLAS = (() => {
+  const u = 238 / 22.75;
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  FILAS_2D.forEach((fila, f) => {
+    let cx = 0;
+    fila.forEach((w, i) => {
+      if (w < 0) {
+        cx -= w;
+        return;
+      }
+      // "+" e "Intro" del teclado numérico ocupan dos filas
+      const alta = (f === 2 || f === 4) && i === fila.length - 1;
+      out.push({ x: 214 + cx * u, y: 537 + f * 8.6 + (f > 0 ? 2 : 0), w: w * u - 1.4, h: alta ? 15.8 : 7.2 });
+      cx += w;
+    });
+  });
+  return out;
+})();
+
 const Z: Record<string, Zona> = Object.fromEntries(ESCRITORIO.map((z) => [z.id, z]));
 const c = (id: string): [number, number] => {
   const z = Z[id]!;
@@ -25,55 +53,84 @@ export function Escritorio({ e }: { e: ArmadoEstado }) {
   return (
     <>
       <Defs />
+      <defs>
+        <linearGradient id="g-luz-mesa" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#000" stopOpacity="0.12" />
+          <stop offset="0.3" stopColor="#fff" stopOpacity="0.06" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.18" />
+        </linearGradient>
+      </defs>
       <rect x={0} y={0} width={1000} height={625} fill={M.pared} />
-      {/* Escritorio */}
-      <rect x={0} y={420} width={1000} height={205} fill={M.mesa} />
-      <rect x={0} y={420} width={1000} height={6} fill="#a8a49d" />
+      {/* Escritorio de madera */}
+      <rect x={0} y={420} width={1000} height={205} fill={M.madera} />
+      <rect x={0} y={420} width={1000} height={205} fill="url(#g-luz-mesa)" />
+      <rect x={0} y={420} width={1000} height={5} fill="#a98a64" />
 
-      {/* Monitor ProArt */}
+      {/* Monitor ProArt: base rectangular y columna oscuras, bisel fino en tres lados y "mentón" abajo */}
       <g filter={M.sombra}>
-        <rect x={470} y={318} width={60} height={92} fill={M.metalV} />
-        <path d="M 420 432 L 580 432 L 560 412 L 440 412 Z" fill={M.metal} stroke="#7a7e84" />
-        <rect x={262} y={24} width={476} height={298} rx={10} fill="#111214" />
+        <path d="M 412 436 L 588 436 L 568 414 L 432 414 Z" fill={M.metalOscuro} stroke="#2a2c30" />
+        <rect x={476} y={300} width={48} height={116} rx={4} fill={M.metalOscuro} stroke="#2a2c30" />
+        <ellipse cx={500} cy={372} rx={9} ry={14} fill="#0d0e10" />
+        <rect x={264} y={26} width={472} height={292} rx={6} fill="#141518" />
       </g>
-      <rect x={272} y={34} width={456} height={270} rx={3} fill={encendido && conGpu ? '#1a2128' : M.pantalla} />
+      <rect x={266} y={300} width={468} height={18} rx={3} fill="#1b1c1f" />
+      <rect x={268} y={28} width={464} height={270} rx={2} fill={encendido && conGpu ? '#1a2128' : M.pantalla} />
       {encendido && conGpu && (
         <g>
-          <rect x={272} y={34} width={456} height={270} rx={3} fill="url(#g-vidrio)" />
-          <text x={500} y={160} fontSize={18} fill="#e6e8ea" textAnchor="middle">Señal recibida</text>
-          <text x={500} y={186} fontSize={12} fill="#b9bdc2" textAnchor="middle">DisplayPort · 2560 × 1440</text>
+          <rect x={268} y={28} width={464} height={270} rx={2} fill="url(#g-vidrio)" />
+          <text x={500} y={156} fontSize={18} fill="#e6e8ea" textAnchor="middle">Señal recibida</text>
+          <text x={500} y={182} fontSize={12} fill="#b9bdc2" textAnchor="middle">DisplayPort · 2560 × 1440</text>
         </g>
       )}
-      {!encendido && <rect x={272} y={34} width={456} height={270} rx={3} fill="url(#g-vidrio)" opacity={0.6} />}
-      <text x={500} y={316} fontSize={10} fill="#8f9399" textAnchor="middle">ASUS ProArt PA278QGV · 27"</text>
-      {encendido && <circle cx={712} cy={314} r={3} fill="#f2f3f5" filter={M.brillo} />}
+      {!encendido && <rect x={268} y={28} width={464} height={270} rx={2} fill="url(#g-vidrio)" opacity={0.6} />}
+      <text x={500} y={313} fontSize={9} fill="#9a9ea4" textAnchor="middle">ASUS ProArt PA278QGV · 27"</text>
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={690 + i * 7} y={319} width={4} height={2} rx={1} fill="#2a2c30" />)}
+      {encendido && <circle cx={724} cy={309} r={2.5} fill="#f2f3f5" filter={M.brillo} />}
 
-      {/* Tableta Wacom One M con lápiz */}
+      {/* Tableta Wacom One M: área activa con las esquinas marcadas, y el lápiz */}
       <g filter={M.sombra}>
-        <rect x={505} y={450} width={220} height={136} rx={12} fill="#1b1d20" />
-        <rect x={525} y={466} width={180} height={104} rx={4} fill="#26292d" stroke="#3b3e43" />
-        <line x1={736} y1={462} x2={744} y2={584} stroke="#2b2e33" strokeWidth={7} strokeLinecap="round" />
+        <rect x={505} y={450} width={220} height={136} rx={12} fill="#1b1d20" stroke="#2c2f33" />
+        <rect x={525} y={466} width={180} height={104} rx={3} fill="#25282c" />
+        {[[525, 466, 1, 1], [705, 466, -1, 1], [525, 570, 1, -1], [705, 570, -1, -1]].map(([x, y, sx, sy]) => (
+          <path key={`${x}-${y}`} d={`M ${x! + 3 * sx!} ${y! + 12 * sy!} V ${y! + 3 * sy!} H ${x! + 12 * sx!}`} stroke="#8d939a" strokeWidth={1.5} fill="none" />
+        ))}
+        <rect x={716} y={452} width={10} height={4} rx={1} fill="#050506" />
+        <g transform="rotate(4 740 523)">
+          <rect x={736} y={462} width={8} height={112} rx={4} fill="#2a2c30" stroke="#3a3d42" />
+          <path d="M 736 574 L 740 586 L 744 574 Z" fill="#15161a" />
+          <rect x={736} y={462} width={8} height={10} rx={3} fill="#8b8f95" />
+          <rect x={738.5} y={530} width={3} height={14} rx={1.5} fill="#15161a" />
+        </g>
       </g>
-      <text x={615} y={522} fontSize={12} fill="#9fa3a9" textAnchor="middle">Wacom One M</text>
+      <text x={548} y={462} fontSize={9} fill="#9fa3a9">Wacom One</text>
 
-      {/* Teclado MK540 y mouse */}
+      {/* Teclado MK540 (tamaño completo, con teclado numérico y apoyamuñecas) y mouse */}
       <g filter={M.sombraSuave}>
-        <rect x={212} y={540} width={240} height={62} rx={6} fill="#1f2125" />
-        {Array.from({ length: 4 }, (_, f) =>
-          Array.from({ length: 15 }, (_, k) => (
-            <rect key={`${f}-${k}`} x={220 + k * 15} y={548 + f * 13} width={12} height={10} rx={2} fill="#3a3d42" />
-          )),
-        )}
-        <ellipse cx={476} cy={570} rx={15} ry={23} fill="#1f2125" />
+        <rect x={208} y={532} width={250} height={74} rx={7} fill="#1c1d20" stroke="#2c2f33" />
+        <rect x={212} y={590} width={242} height={13} rx={5} fill="#232528" />
+        {TECLAS.map((t, i) => (
+          <g key={i}>
+            <rect x={t.x} y={t.y} width={t.w} height={t.h} rx={1.6} fill="#2e3035" />
+            <rect x={t.x + 0.8} y={t.y + 0.6} width={t.w - 1.6} height={t.h - 2.2} rx={1.2} fill="#3c3f44" />
+          </g>
+        ))}
       </g>
-      <text x={332} y={534} fontSize={11} fill="#55595f" textAnchor="middle">Teclado y mouse MK540</text>
+      <g filter={M.sombraSuave}>
+        <path d="M 476 548 C 492 548, 494 566, 492 580 C 490 594, 462 594, 460 580 C 458 566, 460 548, 476 548 Z" fill="#1d1e22" stroke="#2f3236" />
+        <path d="M 476 549 V 566" stroke="#0b0c0d" strokeWidth={1} />
+        <rect x={474} y={553} width={4} height={8} rx={2} fill="#4a4d52" />
+      </g>
+      <text x={332} y={526} fontSize={11} fill="#6b5a45" textAnchor="middle">Teclado y mouse MK540</text>
 
-      {/* UPS Wattana */}
+      {/* UPS Wattana: frente de piano negro con la pantalla y el botón */}
       <g filter={M.sombra}>
-        <rect x={Z.UPS!.x} y={Z.UPS!.y} width={Z.UPS!.w} height={Z.UPS!.h} rx={8} fill={M.oscuro} stroke="#0c0d0f" />
-        <rect x={Z.UPS!.x + 30} y={Z.UPS!.y + 22} width={90} height={34} rx={4} fill={encendido ? '#2a3b2f' : '#121315'} stroke="#3b3e43" />
+        <rect x={Z.UPS!.x} y={Z.UPS!.y} width={Z.UPS!.w} height={Z.UPS!.h} rx={8} fill={M.piano} stroke="#0c0d0f" />
+        <rect x={Z.UPS!.x + 4} y={Z.UPS!.y + 4} width={Z.UPS!.w - 8} height={22} rx={6} fill="#ffffff" opacity={0.05} />
+        <rect x={Z.UPS!.x + 26} y={Z.UPS!.y + 18} width={98} height={42} rx={5} fill="#2a2c30" />
+        <rect x={Z.UPS!.x + 30} y={Z.UPS!.y + 22} width={90} height={34} rx={3} fill={encendido ? '#2a3b2f' : '#121315'} stroke="#3b3e43" />
         <text x={Z.UPS!.x + 75} y={Z.UPS!.y + 44} fontSize={12} textAnchor="middle" fill={encendido ? '#bfe3c6' : '#55595f'}>{encendido ? 'EN LÍNEA' : '— — —'}</text>
-        <circle cx={Z.UPS!.x + 75} cy={Z.UPS!.y + 92} r={14} fill="#1b1d20" stroke="#6f737a" strokeWidth={2} />
+        <circle cx={Z.UPS!.x + 75} cy={Z.UPS!.y + 92} r={15} fill="none" stroke={encendido ? '#4cc26a' : '#2f4a37'} strokeWidth={2} />
+        <circle cx={Z.UPS!.x + 75} cy={Z.UPS!.y + 92} r={12} fill={M.metalOscuro} stroke="#6f737a" strokeWidth={1} />
         <text x={Z.UPS!.x + 75} y={Z.UPS!.y + 132} fontSize={11} textAnchor="middle" fill="#d6d9dd">Wattana · 1.200 VA / 600 W</text>
       </g>
 
