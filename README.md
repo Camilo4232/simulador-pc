@@ -15,6 +15,17 @@ El simulador hace cinco cosas:
 Todos los datos técnicos y los precios salen de `SIMULADOR_SPEC.md`. El simulador no inventa ningún valor: lo que el
 documento no dice aparece como "No especificado".
 
+## En línea
+
+**<https://camilo4232.github.io/simulador-pc/>** — se abre en cualquier navegador, sin instalar nada ni iniciar sesión.
+Es el mismo `dist/index.html`, publicado con GitHub Pages desde la rama `gh-pages` (solo tiene ese archivo y
+`.nojekyll`; el código está en `main`). Los enlaces con `#` de abajo también sirven aquí, por ejemplo
+`https://camilo4232.github.io/simulador-pc/#armado-guiado-12-p`.
+
+Para publicar una versión nueva: `npm run build`, copiar `dist/index.html` a la rama `gh-pages` (por ejemplo con
+`git worktree add ../simulador-pc-pages gh-pages`), hacer commit y `git push origin gh-pages`. GitHub la publica en uno
+o dos minutos y el enlace no cambia.
+
 ## Cómo instalar y ejecutar
 
 Requisito: **Node.js 20 o superior**.
@@ -26,10 +37,10 @@ npm run test     # pruebas unitarias (Vitest)
 npm run build    # genera dist/index.html
 ```
 
-## Cómo abrirlo sin internet
+## Cómo abrirlo sin internet (respaldo)
 
 `npm run build` genera **un solo archivo**, `dist/index.html`, con todo el código y los estilos adentro. No necesita
-servidor ni internet:
+servidor ni internet, así que sirve de respaldo si falla la conexión del salón:
 
 1. Copia `dist/index.html` a una memoria USB o al computador del salón.
 2. Ábrelo con **doble clic** (Edge, Chrome o Firefox).
