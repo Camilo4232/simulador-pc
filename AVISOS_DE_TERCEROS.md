@@ -73,3 +73,10 @@ dentro del simulador.
   (<https://www.asus.com/us/displays-desktops/monitors/proart/proart-display-pa278qv-gen2-pa278qgv/>) para el perfil,
   la espalda, los puertos, los botones y el soporte. Las fotos se usaron solo para medir; el monitor del simulador no
   lleva el logo de la marca ni el nombre de la línea.
+- Logitech MK540 Advanced: medidas de la ficha de Logitech (teclado de 457,3 × 193,5 × 24 mm y mouse de 111,5 ×
+  61,8 × 39,2 mm, <https://www.logitech.com/content/dam/logitech/en/business/pdf/mk540-advanced-wireless-combo-data-sheet.pdf>)
+  y las fotos de producto de su página
+  (<https://www.logitech.com/en-us/shop/p/mk540-advanced-wireless-keyboard-mouse>) para la posición de cada
+  tecla, el perfil en cuña, la franja de botones y la silueta del mouse. Las fotos se usaron solo para medir. El teclado
+  y el mouse del simulador no llevan el logo de la marca; las leyendas son de la distribución de Latinoamérica y los
+  íconos están dibujados en código.

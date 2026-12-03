@@ -18,7 +18,8 @@ import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
 import { crearNv3 } from '../components/escena3d/ssd';
 import { crearVentilador120 } from '../components/escena3d/ventilador';
-import { mouse, tableta, teclado } from '../components/escena3d/escritorio';
+import { mouse, teclado } from '../components/escena3d/combo';
+import { tableta } from '../components/escena3d/escritorio';
 
 interface Vista {
   nombre: string;
@@ -155,7 +156,7 @@ Object.assign(PIEZAS, {
       const g = new THREE.Group();
       const t = teclado();
       const m = mouse();
-      m.position.set(30, 0.15, 2);
+      m.position.set(30, 0, 2);
       const w = tableta();
       w.position.set(-42, 0, 0);
       g.add(t, m, w);

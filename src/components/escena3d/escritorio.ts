@@ -1,13 +1,13 @@
 // Escritorio del paso 12, hecho en código: mesa de madera, monitor ASUS ProArt PA278QGV (en detalle en monitor.ts),
-// teclado y mouse Logitech MK540 (tamaño completo, con teclado numérico, como dice el documento), tableta Wacom One M y
-// la UPS. Lo que el documento no trae (distribución del teclado, forma del mouse y de la UPS) es esquema. Sin logos: las
-// marcas van solo como texto.
+// teclado y mouse Logitech MK540 (en detalle en combo.ts), tableta Wacom One M y la UPS. Lo que el documento no trae
+// (forma de la UPS) es esquema. Sin logos: las marcas van solo como texto.
 //
 // Ejes del escritorio: x a lo ancho, y hacia arriba desde la superficie, z hacia quien mira (el monitor en −z).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mapasGrano, repetida, texturaDibujada, texturaMadera } from './acabados';
 import { MONITOR, UPS3D } from './medidas';
+import { mouse, teclado } from './combo';
 import { crearPa278qgv } from './monitor';
 import type { Materiales } from './modelos';
 
@@ -62,119 +62,7 @@ function losa(ancho: number, fondo: number, alto: number, r: number, mat: THREE.
 
 // El monitor ProArt PA278QGV está en detalle en monitor.ts (medido en las fotos de ASUS).
 
-// --- Teclado MK540 ------------------------------------------------------------------------------------------------
-
-/** Una fila: ancho de cada tecla en unidades (u); un número negativo es un espacio de ese ancho. */
-type Fila = [number, string][];
-const U = 1.9;
-/** Bloque principal, flechas y teclado numérico, de arriba (funciones) hacia abajo. */
-const FILAS: { y: number; teclas: Fila }[] = [
-  { y: 0, teclas: [[1, 'Esc'], [-1, ''], [1, 'F1'], [1, 'F2'], [1, 'F3'], [1, 'F4'], [-0.5, ''], [1, 'F5'], [1, 'F6'], [1, 'F7'], [1, 'F8'], [-0.5, ''], [1, 'F9'], [1, 'F10'], [1, 'F11'], [1, 'F12'], [-0.25, ''], [1, 'Impr'], [1, 'Bloq'], [1, 'Pausa'], [-0.25, ''], [1, ''], [1, ''], [1, ''], [1, '']] },
-  { y: 1.25, teclas: [[1, 'º'], [1, '1'], [1, '2'], [1, '3'], [1, '4'], [1, '5'], [1, '6'], [1, '7'], [1, '8'], [1, '9'], [1, '0'], [1, "'"], [1, '¿'], [2, '←'], [-0.25, ''], [1, 'Ins'], [1, 'Inicio'], [1, 'RePág'], [-0.25, ''], [1, 'Num'], [1, '/'], [1, '*'], [1, '-']] },
-  { y: 2.25, teclas: [[1.5, 'Tab'], [1, 'Q'], [1, 'W'], [1, 'E'], [1, 'R'], [1, 'T'], [1, 'Y'], [1, 'U'], [1, 'I'], [1, 'O'], [1, 'P'], [1, '´'], [1, '+'], [1.5, ''], [-0.25, ''], [1, 'Supr'], [1, 'Fin'], [1, 'AvPág'], [-0.25, ''], [1, '7'], [1, '8'], [1, '9'], [1, '+']] },
-  { y: 3.25, teclas: [[1.75, 'Mayús'], [1, 'A'], [1, 'S'], [1, 'D'], [1, 'F'], [1, 'G'], [1, 'H'], [1, 'J'], [1, 'K'], [1, 'L'], [1, 'Ñ'], [1, '{'], [1, '}'], [1.25, '↵'], [-3.5, ''], [1, '4'], [1, '5'], [1, '6']] },
-  { y: 4.25, teclas: [[1.25, '⇧'], [1, '<'], [1, 'Z'], [1, 'X'], [1, 'C'], [1, 'V'], [1, 'B'], [1, 'N'], [1, 'M'], [1, ','], [1, '.'], [1, '-'], [2.75, '⇧'], [-1.25, ''], [1, '↑'], [-1.25, ''], [1, '1'], [1, '2'], [1, '3'], [1, 'Intro']] },
-  { y: 5.25, teclas: [[1.25, 'Ctrl'], [1.25, 'Win'], [1.25, 'Alt'], [6.25, ''], [1.25, 'AltGr'], [1.25, 'Fn'], [1.25, 'Menú'], [1.25, 'Ctrl'], [-0.25, ''], [1, '←'], [1, '↓'], [1, '→'], [-0.25, ''], [2, '0'], [1, '.']] },
-];
-
-export function teclado(): THREE.Group {
-  const g = new THREE.Group();
-  const { normal, rugosidad } = mapasGrano(1.0);
-  const cuerpoMat = new THREE.MeshStandardMaterial({ color: 0x1c1d20, metalness: 0.05, roughness: 0.6, normalMap: normal, roughnessMap: rugosidad });
-  cuerpoMat.normalScale.set(0.3, 0.3);
-  const anchoTotal = 22.75 * U + 1.6;
-  const fondoTeclas = 6.25 * U + 1.2;
-  // Cuerpo con el apoyamuñecas integrado (más bajo, adelante) y la parte de las teclas un poco inclinada
-  const cuerpo = losa(anchoTotal, fondoTeclas + 5.5, 1.5, 1.2, cuerpoMat, 0.35);
-  cuerpo.position.z = 2.75 - 0.6;
-  g.add(cuerpo);
-  const zona = losa(anchoTotal - 0.8, fondoTeclas - 0.2, 0.25, 0.8, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.8 }), 0.05);
-  zona.position.set(0, 1.4, -0.6);
-  g.add(zona);
-
-  // Teclas: tronco de pirámide (más angosto arriba), una instancia por tecla, escalada a su ancho
-  const tecla = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.82, Math.SQRT1_2, 0.75, 4, 1);
-  tecla.rotateY(Math.PI / 4);
-  tecla.translate(0, 0.375, 0);
-  const lista: { x: number; z: number; w: number; h: number; texto: string }[] = [];
-  const x0 = -anchoTotal / 2 + 0.8;
-  const z0 = -fondoTeclas / 2 - 0.6 + 0.6;
-  for (const fila of FILAS) {
-    let cx = 0;
-    for (const [w, texto] of fila.teclas) {
-      if (w < 0) {
-        cx += -w;
-        continue;
-      }
-      lista.push({ x: x0 + (cx + w / 2) * U, z: z0 + (fila.y + 0.5) * U, w, h: 1, texto });
-      cx += w;
-    }
-  }
-  // "+" y "Intro" del teclado numérico ocupan dos filas: se estiran hacia abajo
-  for (const t of lista) {
-    if (t.x > x0 + 18.5 * U && (t.texto === '+' || t.texto === 'Intro')) {
-      t.h = 2;
-      t.z += U / 2;
-    }
-  }
-  const capas = new THREE.InstancedMesh(tecla, new THREE.MeshStandardMaterial({ color: 0x232428, roughness: 0.55 }), lista.length);
-  const mm = new THREE.Matrix4();
-  lista.forEach((t, i) => {
-    mm.compose(new THREE.Vector3(t.x, 1.45, t.z), new THREE.Quaternion(), new THREE.Vector3(t.w * U - 0.3, 1, t.h * U - 0.3));
-    capas.setMatrixAt(i, mm);
-  });
-  capas.castShadow = true;
-  capas.receiveShadow = true;
-  g.add(capas);
-
-  // Leyendas: un solo plano transparente sobre las teclas con todos los textos dibujados en su lugar
-  const ancho = anchoTotal;
-  const fondo = fondoTeclas;
-  const px = 40; // píxeles por cm
-  const leyendas = texturaDibujada('teclado-mk540', Math.round(ancho * px), Math.round(fondo * px), (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#d9dce0';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    for (const t of lista) {
-      if (!t.texto) continue;
-      const largo = t.texto.length;
-      c.font = `500 ${largo > 2 ? 15 : 22}px "Segoe UI", Arial, sans-serif`;
-      c.fillText(t.texto, (t.x + ancho / 2) * px, (t.z + fondo / 2) * px);
-    }
-  });
-  const plano = new THREE.Mesh(new THREE.PlaneGeometry(ancho, fondo), new THREE.MeshBasicMaterial({ map: leyendas, transparent: true, depthWrite: false, toneMapped: false, opacity: 0.85 }));
-  plano.rotation.x = -Math.PI / 2;
-  plano.position.y = 2.21;
-  g.add(plano);
-  return g;
-}
-
-/** Mouse del MK540: forma de gota simétrica, dos botones, rueda. */
-export function mouse(): THREE.Group {
-  const g = new THREE.Group();
-  const geo = new THREE.SphereGeometry(1, 48, 32);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
-    // Más ancho y alto atrás (z > 0) que adelante; la base es plana
-    const atras = (z + 1) / 2;
-    const ancho = 3.0 * (0.82 + 0.18 * Math.sin(atras * Math.PI * 0.9));
-    const alto = 3.0 * (0.62 + 0.38 * Math.sin(Math.min(1, atras * 1.1) * Math.PI * 0.62));
-    pos.setXYZ(i, x * ancho, Math.max(y, -0.05) * alto, z * 5.2);
-  }
-  geo.computeVertexNormals();
-  const cuerpo = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.45, metalness: 0.05 }));
-  cuerpo.castShadow = true;
-  cuerpo.receiveShadow = true;
-  g.add(cuerpo);
-  // Rueda entre los dos botones
-  const rueda = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.42, 24), new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.8 }));
-  rueda.rotation.z = Math.PI / 2;
-  rueda.position.set(0, 2.4, -2.1);
-  g.add(rueda);
-  return g;
-}
+// El teclado y el mouse Logitech MK540 están en detalle en combo.ts (medidos en las fotos de Logitech).
 
 // --- Tableta Wacom One M --------------------------------------------------------------------------------------------
 
@@ -316,7 +204,7 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
   tec.position.set(x + 2, 0, 16);
   g.add(tec);
   const mou = mouse();
-  mou.position.set(x + 34, 0.15, 18);
+  mou.position.set(x + 34, 0, 18);
   g.add(mou);
   const tab = tableta();
   tab.position.set(x - 42, 0, 14);

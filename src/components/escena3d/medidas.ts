@@ -177,6 +177,9 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   escritorio: { zona: 'UPS', distancia: 178, desde: [0.22, 0.55, -1], centro: [2, 14, -22] },
   // Pasos 13 a 15: de frente al monitor, con la pantalla llenando el cuadro
   monitor: { zona: 'UPS', distancia: 74, desde: [0, 0.06, 1], centro: [MONITOR.x, MONITOR.centroY, MONITOR.z] },
+  // El teclado, el mouse y la tableta sobre la mesa (para revisarlos de cerca)
+  perifericos: { zona: 'UPS', distancia: 78, desde: [0.2, 0.8, 0.75], centro: [MONITOR.x, 2, 16] },
+  teclado: { zona: 'UPS', distancia: 46, desde: [0.45, 0.55, 0.9], centro: [MONITOR.x + 22, 2, 17] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   caja: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   bolsa: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },

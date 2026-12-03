@@ -1,6 +1,6 @@
 // Capturas de vistas 3D para revisar a ojo (escritorio de frente y de atras, cables ordenados, chasis con y sin
 // "ver a traves", arrastre sobre el 3D y volver de paso). Uso, despues de npm run build:
-//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer | --placa]
+//   node pruebas-navegador/capturas-vistas.mjs . <carpeta de salida> [--solo-frente | --sin-escritorio | --gpu | --freezer | --placa | --perifericos]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -252,6 +252,18 @@ try {
     await captura('mf-paso13');
     await abrir('armado-guiado-14');
     await captura('mg-paso14');
+    process.exit(0);
+  }
+
+  if (process.argv.includes('--perifericos')) {
+    // Teclado, mouse y tableta sobre la mesa en el paso 12: de arriba y de cerca
+    await abrir('armado-guiado-12');
+    await acercarA('perifericos', 0);
+    await captura('pa-perifericos');
+    await acercarA('teclado', 0);
+    await captura('pb-teclado-y-mouse');
+    await girar(-0.3, -0.05);
+    await captura('pc-teclado-de-lado');
     process.exit(0);
   }
 
