@@ -4,13 +4,11 @@
 // fuente.ts (Corsair CX650).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { crearFrame4000D } from './chasis';
 import { crearRyzen } from './cpu';
 import { crearKlevv } from './memoria';
 import { crearNv3 } from './ssd';
-import {
-  AGUJEROS, BANDEJA_Z, BOLSA, CAJA, CHASIS3D, DIMM, FUENTE, MONITOR, PCIE, PLACA_CM, PLACA_EN_CHASIS, PUERTOS_TRASEROS,
-  SEPARADOR, TAPETE, UPS3D,
-} from './medidas';
+import { BOLSA, CAJA, DIMM, FUENTE, MONITOR, TAPETE, UPS3D } from './medidas';
 import { texturaCaja, texturaGrabado, texturaMalla, texturaRotulo, texturaTapete } from './texturas';
 
 export interface Materiales {
@@ -257,166 +255,9 @@ export interface ChasisModelo {
   ventiladores: THREE.Object3D[];
 }
 
-/** Corsair FRAME 4000D RS abierto: estructura, malla frontal y superior, 3 ventiladores RS120, bandeja con
- *  separadores micro-ATX, pasacables, tapas de los slots, cubierta de la fuente y el panel de vidrio. */
+/** Corsair FRAME 4000D RS abierto: está en detalle en chasis.ts. */
 export function crearChasis(m: Materiales): ChasisModelo {
-  const { largo: L, alto: H, ancho: W, cubierta } = CHASIS3D;
-  const g = new THREE.Group();
-  const chapa = new THREE.MeshStandardMaterial({ color: 0x2a2d32, metalness: 0.5, roughness: 0.5 });
-  const bandejaMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.45, roughness: 0.55 });
-  const mallaTex = texturaMalla();
-  mallaTex.repeat.set(10, 10);
-  const malla = new THREE.MeshStandardMaterial({ map: mallaTex, metalness: 0.6, roughness: 0.5 });
-
-  // Caras que se aclaran al mirarlas de frente: cada una con su propio material (siempre "transparent", para no
-  // recompilar el sombreador al cambiar la opacidad)
-  const caras: CaraChasis[] = [];
-  const cara = (mallas: THREE.Mesh[], centro: THREE.Vector3, normal: THREE.Vector3) => {
-    const mats = mallas.map((x) => {
-      const mat = (x.material as THREE.MeshStandardMaterial).clone();
-      mat.transparent = true;
-      x.material = mat;
-      return mat;
-    });
-    // Contorno recto de la primera malla (la cara de afuera), como el marco de un vidrio ahumado
-    const malla = mallas[0]!;
-    malla.geometry.computeBoundingBox();
-    const caja = malla.geometry.boundingBox!;
-    const geo = new THREE.BoxGeometry(...caja.getSize(new THREE.Vector3()).toArray());
-    geo.translate(...caja.getCenter(new THREE.Vector3()).toArray());
-    const borde = new THREE.LineBasicMaterial({ color: 0x9aa1a9, transparent: true, opacity: 0, depthWrite: false });
-    malla.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), borde));
-    caras.push({ mats, bordes: [borde], centro, normal });
-  };
-
-  // Piso, techo de malla, frente de malla, parte trasera y bandeja de la placa
-  g.add(en(bloque(L, 0.5, W, chapa, 0.1), 0, 0, 0));
-  const techo = en(bloque(L, 0.5, W, malla, 0.1), 0, H - 0.5, 0);
-  const frente = en(bloque(1.2, H, W, malla, 0.2), L / 2 - 0.6, 0, 0);
-  const bandeja = en(bloque(L - 1, H - 1, 0.3, bandejaMat, 0.05), 0, 0.5, BANDEJA_Z - 0.15);
-  const ladoCerrado = en(bloque(L, H, 0.4, chapa, 0.05), 0, 0, -W / 2 + 0.2);
-  g.add(techo, frente, panelTrasero(chapa), bandeja, ladoCerrado);
-  cara([techo], new THREE.Vector3(0, H, 0), new THREE.Vector3(0, 1, 0));
-  cara([frente], new THREE.Vector3(L / 2, H / 2, 0), new THREE.Vector3(1, 0, 0));
-  // Desde el lado cerrado se ve a través del panel y de la bandeja
-  cara([ladoCerrado, bandeja], new THREE.Vector3(0, H / 2, -W / 2), new THREE.Vector3(0, 0, -1));
-  // Columnas del lado abierto
-  for (const x of [-L / 2 + 0.5, L / 2 - 0.5]) g.add(en(bloque(1.0, H, 1.0, chapa, 0.2), x, 0, W / 2 - 0.5));
-  g.add(en(bloque(L, 1.0, 1.0, chapa, 0.2), 0, H - 1.0, W / 2 - 0.5));
-
-  // Tres ventiladores RS120 al frente, soplando hacia adentro (−x)
-  const ventiladores: THREE.Object3D[] = [];
-  for (const y of [12.5, 25, 37.5]) {
-    const v = ventilador(m);
-    v.position.set(L / 2 - 2.6, y, 0);
-    g.add(v);
-    ventiladores.push(v);
-  }
-
-  // Separadores micro-ATX (en los agujeros de la placa) y pasacables con goma
-  const sepGeo = new THREE.CylinderGeometry(0.32, 0.32, SEPARADOR, 6);
-  sepGeo.rotateX(Math.PI / 2);
-  const separadores = AGUJEROS.map(([x, z]) => {
-    const s = new THREE.Mesh(sepGeo, m.metal.clone());
-    s.position.set(PLACA_EN_CHASIS.x + x, PLACA_EN_CHASIS.y - z, BANDEJA_Z + SEPARADOR / 2);
-    s.castShadow = true;
-    g.add(s);
-    return s;
-  });
-  for (const y of [25, 32, 39]) {
-    const pasa = bloque(1.2, 5.0, 0.4, new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.8 }), 0.55);
-    pasa.position.set(PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4, y - 2.5, BANDEJA_Z + 0.05);
-    g.add(pasa);
-  }
-
-  // Tapas de los slots de expansión (atrás), alineadas con la PCIe superior
-  const tapas: THREE.Object3D[] = [];
-  const ySlot = PLACA_EN_CHASIS.y - PCIE.zs.PCIE_SUP!;
-  for (let i = 0; i < 5; i++) {
-    const t = bloque(0.15, 1.75, 11, m.metal, 0.03);
-    t.position.set(-L / 2 + 0.55, ySlot - 1.2 - i * 2.03, BANDEJA_Z + 6.2);
-    g.add(t);
-    tapas.push(t);
-  }
-
-  // Cubierta de la fuente: techo (solo delante de la bandeja: por detrás pasan los cables) y lateral, con
-  // abertura sobre la fuente para verla
-  const fondoTecho = W / 2 - 0.5 - BANDEJA_Z;
-  g.add(en(bloque(L - 1.6, 0.4, fondoTecho, chapa, 0.08), -0.2, cubierta - 0.4, BANDEJA_Z + fondoTecho / 2));
-  const lateral = bloque(L - FUENTE.largo - 5, cubierta - 0.5, 0.35, chapa, 0.08);
-  lateral.position.set(-L / 2 + FUENTE.largo + 2.5 + (L - FUENTE.largo - 5) / 2, 0.5, W / 2 - 1.2);
-  g.add(lateral);
-  const rejilla = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), malla);
-  rejilla.position.set(lateral.position.x + 4, cubierta / 2, W / 2 - 1.0);
-  g.add(rejilla);
-  cara([lateral, rejilla], new THREE.Vector3(0, cubierta / 2, W / 2), new THREE.Vector3(0, 0, 1));
-
-  // Panel de vidrio templado (se retira en el paso 6 y se cierra en el 11)
-  const vidrio = new THREE.Group();
-  const cristal = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.6, H - 0.6),
-    new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 0, roughness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
-  cristal.position.y = H / 2;
-  vidrio.add(cristal);
-  const marcoVidrio = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L - 0.6, H - 0.6, 0.4)), new THREE.LineBasicMaterial({ color: 0x0c0d0f }));
-  marcoVidrio.position.y = H / 2;
-  vidrio.add(marcoVidrio);
-  g.add(vidrio);
-
-  // Botón de encendido arriba, al frente, con su luz
-  const boton = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.35, 24), m.metal);
-  boton.position.set(L / 2 - 4, H + 0.17, 5);
-  g.add(boton);
-  const led = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 12), new THREE.MeshStandardMaterial({ color: 0x1b2a1f, emissive: 0x000000 }));
-  led.position.set(L / 2 - 4, H + 0.2, 7);
-  led.name = 'led-encendido';
-  g.add(led);
-
-  for (const o of g.children) o.receiveShadow = true;
-  return { grupo: g, caras, vidrio, separadores, tapas, ventiladores };
-}
-
-/** Panel trasero con sus aberturas (puertos de la placa, slots de expansión y fuente) y la rejilla del ventilador. */
-function panelTrasero(chapa: THREE.Material): THREE.Group {
-  const { largo: L, alto: H, ancho: W } = CHASIS3D;
-  const g = new THREE.Group();
-  // La forma se dibuja en (−z, y) y se extruye 0,4 cm; al girarla queda en el plano yz del panel trasero
-  const s = new THREE.Shape();
-  s.moveTo(-W / 2, 0);
-  s.lineTo(W / 2, 0);
-  s.lineTo(W / 2, H);
-  s.lineTo(-W / 2, H);
-  s.closePath();
-  const hueco = (z0: number, z1: number, y0: number, y1: number) => {
-    const h = new THREE.Path();
-    h.moveTo(-z1, y0);
-    h.lineTo(-z1, y1);
-    h.lineTo(-z0, y1);
-    h.lineTo(-z0, y0);
-    h.closePath();
-    s.holes.push(h);
-  };
-  const P = PUERTOS_TRASEROS;
-  hueco(P.zMin, P.zMax, P.yMin, P.yMax);
-  // Abertura de las tapas de los slots (las mismas medidas que en crearChasis)
-  const ySlot = PLACA_EN_CHASIS.y - PCIE.zs.PCIE_SUP!;
-  hueco(BANDEJA_Z + 0.7, BANDEJA_Z + 11.7, ySlot - 1.2 - 4 * 2.03 - 0.35, ySlot - 1.2 + 1.75 + 0.35);
-  hueco(-FUENTE.ancho / 2 + 0.3, FUENTE.ancho / 2 - 0.3, 1.0, 9.2);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false });
-  geo.rotateY(Math.PI / 2);
-  const panel = new THREE.Mesh(geo, chapa);
-  panel.position.x = -L / 2;
-  panel.castShadow = true;
-  panel.receiveShadow = true;
-  g.add(panel);
-  // Rejilla del ventilador trasero, a un lado de los puertos
-  const tex = texturaMalla();
-  tex.repeat.set(3, 3);
-  const rejilla = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.6, roughness: 0.5 }));
-  rejilla.rotation.y = -Math.PI / 2;
-  rejilla.position.set(-L / 2 - 0.02, (P.yMin + P.yMax) / 2, P.zMax + 7.5);
-  g.add(rejilla);
-  // Los puertos de la abertura los pone la placa: su escudo viene montado y llena el hueco
-  return g;
+  return crearFrame4000D(m);
 }
 
 /** Fuente ATX en esquema (la de prueba de 450 W; la CX650 del armado está en fuente.ts): ventilador hacia abajo y su

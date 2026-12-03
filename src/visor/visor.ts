@@ -6,7 +6,9 @@
 //   fondo=hex   color de fondo (por defecto 24272c)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { crearFrame4000D } from '../components/escena3d/chasis';
 import { crearFreezer36 } from '../components/escena3d/freezer';
+import { CHASIS3D } from '../components/escena3d/medidas';
 import { crearCx650 } from '../components/escena3d/fuente';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearRyzen } from '../components/escena3d/cpu';
@@ -112,6 +114,22 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Abajo (ventilador)', dir: v(0.12, -1, 0.15), arriba: v(-1, 0, 0) },
       { nombre: 'Arriba (etiqueta de datos)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
       { nombre: 'Adelante (salida de cables)', dir: v(1, 0.25, 0.35), arriba: ARRIBA },
+    ],
+  },
+  chasis: {
+    // Vacío y cerrado: el vidrio donde lo pone mundo.ts (z = W/2 + 0,25); frente en +x y el vidrio en +z
+    crear: (m) => {
+      const c = crearFrame4000D(m);
+      c.vidrio.position.z = CHASIS3D.ancho / 2 + 0.25;
+      return c.grupo;
+    },
+    vistas: [
+      { nombre: 'Frente', dir: v(1, 0.12, 0.02), arriba: ARRIBA },
+      { nombre: 'Tres cuartos (frente y vidrio)', dir: v(0.75, 0.35, 1), arriba: ARRIBA },
+      { nombre: 'Atrás', dir: v(-1, 0.12, 0.02), arriba: ARRIBA },
+      { nombre: 'Lado cerrado', dir: v(-0.05, 0.1, -1), arriba: ARRIBA },
+      { nombre: 'Arriba', dir: v(0.2, 1, 0.25), arriba: v(-1, 0, 0) },
+      { nombre: 'Lado del vidrio', dir: v(0.02, 0.1, 1), arriba: ARRIBA },
     ],
   },
 };

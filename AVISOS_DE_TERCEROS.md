@@ -65,3 +65,7 @@ dentro del simulador.
   para el panel de atrás, la rejilla del ventilador, los rebordes de la carcasa y la calcomanía. La fuente del simulador
   no lleva el logo de la marca ni los sellos de certificación; la etiqueta de datos lleva solo los valores de salida y un
   código inventado.
+- Corsair FRAME 4000D RS: medidas del fabricante (487 × 239 × 486 mm) y las fotos de la reseña de TechPowerUp
+  (<https://www.techpowerup.com/review/corsair-frame-4000d/>) para el marco frontal, el patrón de agujeros en Y, la
+  barra de puertos, el panel trasero, la bandeja y los ventiladores RS120. Las fotos se usaron solo para medir; el
+  chasis del simulador no lleva el logo de la marca y el patrón de agujeros está dibujado en código.
