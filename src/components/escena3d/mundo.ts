@@ -17,6 +17,7 @@ import {
   type EscritorioModelo, type Materiales,
 } from './modelos';
 import { crearFreezer36 } from './freezer';
+import { crearCx650 } from './fuente';
 import { crearGpu } from './gpu';
 import { crearPlaca, type PlacaModelo } from './placa';
 import { texturaRotulo } from './texturas';
@@ -175,7 +176,7 @@ export class Mundo {
     this.grupoMesa.add(crearCaja(componente('board').referencia), crearBolsa());
     this.chasis = crearChasis(m);
     this.fuentes = {
-      psu: crearFuente(m, componente('psu').referencia, FUENTE.largo),
+      psu: crearCx650(m),
       'test-psu-450': crearFuente(m, componente('test-psu-450').referencia, 14),
     };
     // Luz dentro del chasis (por el lado abierto), para que el interior oscuro no quede negro
@@ -572,7 +573,7 @@ export class Mundo {
     }
     if (e.cables['cable-torre']) {
       // Cable de poder: del enchufe de la fuente (atrás, abajo) a la UPS
-      const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, 0.8 + FUENTE.alto - 3.1, -3.5));
+      const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, 0.8 + FUENTE.enchufe.y, FUENTE.enchufe.z));
       const toma = this.escritorio.tomaUps;
       tubo(ordenados
         ? [enchufe, fuera(enchufe, 2.5), v3(enchufe.x, 0.5, enchufe.z - 2.5), v3(enchufe.x, 0.5, F + 1.8), v3(toma.x, 0.5, F + 1.8), v3(toma.x, 0.5, toma.z - 2.5), fuera(toma, 2.5), toma]
@@ -605,7 +606,7 @@ export class Mundo {
     const detras = BANDEJA_Z - 1.1;
     const pasacables = PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4;
     const largoFuente = fuente === 'test-psu-450' ? 14 : FUENTE.largo;
-    const salida = v3(FUENTE.x + largoFuente + 0.4, 0.8 + FUENTE.alto - 2.2, 1.5);
+    const salida = v3(FUENTE.x + largoFuente + 0.4, 0.8 + FUENTE.salida.y, FUENTE.salida.z);
     const negro = new THREE.MeshStandardMaterial({ color: 0x151618, roughness: 0.75 });
     const gris = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.6 });
     const tubo = (puntos: THREE.Vector3[], radio: number, mat = negro) => {

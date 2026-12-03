@@ -60,3 +60,8 @@ dentro del simulador.
   (<https://www.techpowerup.com/review/kingston-nv3/2.html>) para dónde van los chips, los puntos de prueba y la
   etiqueta. La etiqueta del simulador lleva solo texto: sin el logo de la marca ni los sellos de certificación, y con
   números de parte y de serie inventados.
+- Corsair CX650: medidas del fabricante (150 × 86 × 125 mm) y las fotos de producto de Corsair
+  (<https://www.corsair.com/ww/en/p/psu/cp-9020278-na/cx-series-cx650-650-watt-80-plus-bronze-atx-power-supply-cp-9020278-na>)
+  para el panel de atrás, la rejilla del ventilador, los rebordes de la carcasa y la calcomanía. La fuente del simulador
+  no lleva el logo de la marca ni los sellos de certificación; la etiqueta de datos lleva solo los valores de salida y un
+  código inventado.

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { crearFreezer36 } from '../components/escena3d/freezer';
+import { crearCx650 } from '../components/escena3d/fuente';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearRyzen } from '../components/escena3d/cpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
@@ -99,6 +100,18 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Conector (llave M)', dir: v(1, 0.35, 0.25), arriba: ARRIBA },
       { nombre: 'Abajo', dir: v(0.1, -1, 0.15), arriba: v(0, 0, -1) },
       { nombre: 'Tornillo (media luna)', dir: v(-1, 0.5, 0.3), arriba: ARRIBA },
+    ],
+  },
+  fuente: {
+    // Como va en el chasis: ventilador abajo, el enchufe atrás (−x) y la calcomanía hacia el vidrio (+z)
+    crear: (m) => crearCx650(m),
+    vistas: [
+      { nombre: 'Lado del vidrio (calcomanía)', dir: v(0.08, 0.12, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos desde atrás', dir: v(-0.85, 0.55, 0.75), arriba: ARRIBA },
+      { nombre: 'Atrás (enchufe e interruptor)', dir: v(-1, 0.08, 0.06), arriba: ARRIBA },
+      { nombre: 'Abajo (ventilador)', dir: v(0.12, -1, 0.15), arriba: v(-1, 0, 0) },
+      { nombre: 'Arriba (etiqueta de datos)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
+      { nombre: 'Adelante (salida de cables)', dir: v(1, 0.25, 0.35), arriba: ARRIBA },
     ],
   },
 };

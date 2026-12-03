@@ -1,6 +1,7 @@
 // Modelos 3D hechos en código (sin archivos externos). Medidas en cm. El resto son proporciones de cada formato, en
 // esquema. Las piezas modeladas en detalle tienen su propio archivo: placa.ts (ASUS B850M-A), gpu.ts (RTX 5060),
-// freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB), cpu.ts (Ryzen 5 9600X) y ssd.ts (Kingston NV3).
+// freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB), cpu.ts (Ryzen 5 9600X), ssd.ts (Kingston NV3) y
+// fuente.ts (Corsair CX650).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { crearRyzen } from './cpu';
@@ -418,7 +419,8 @@ function panelTrasero(chapa: THREE.Material): THREE.Group {
   return g;
 }
 
-/** Fuente ATX con el ventilador hacia abajo (rejilla en la cara inferior) y su nombre en el costado. */
+/** Fuente ATX en esquema (la de prueba de 450 W; la CX650 del armado está en fuente.ts): ventilador hacia abajo y su
+ *  nombre en el costado. */
 export function crearFuente(m: Materiales, nombre: string, largo: number): THREE.Group {
   const g = new THREE.Group();
   const caja = bloque(largo, FUENTE.alto, FUENTE.ancho, new THREE.MeshStandardMaterial({ color: 0x1a1b1e, metalness: 0.4, roughness: 0.5 }), 0.25);
@@ -435,9 +437,9 @@ export function crearFuente(m: Materiales, nombre: string, largo: number): THREE
   g.add(rotulo);
   // Salida de cables (fuente no modular)
   g.add(en(bloque(0.3, 2.4, 3.0, m.negro, 0.1), largo + 0.1, FUENTE.alto - 3.4, 1.5));
-  // Atrás: enchufe de poder e interruptor
-  g.add(en(bloque(0.4, 2.2, 3.0, m.negro, 0.1), -0.15, FUENTE.alto - 4.2, -3.5));
-  g.add(en(bloque(0.4, 1.4, 0.9, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5 }), 0.08), -0.15, FUENTE.alto - 3.6, -0.8));
+  // Atrás: enchufe de poder (donde llega el cable, igual que en la CX650) e interruptor
+  g.add(en(bloque(0.4, 2.2, 3.0, m.negro, 0.1), -0.15, FUENTE.enchufe.y - 1.1, FUENTE.enchufe.z));
+  g.add(en(bloque(0.4, 1.4, 0.9, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5 }), 0.08), -0.15, FUENTE.enchufe.y - 0.7, FUENTE.enchufe.z + 2.4));
   return g;
 }
 

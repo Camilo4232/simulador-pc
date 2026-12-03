@@ -205,6 +205,27 @@ try {
     process.exit(0);
   }
 
+  if (process.argv.includes('--fuente')) {
+    // La fuente en la mano frente al chasis, puesta en su espacio (desde el vidrio y desde atrás) y con los cables
+    await abrir('armado-guiado-8');
+    await clic('[data-pieza="psu"]');
+    await esperar(1200);
+    await acercarA('fuente', 0);
+    await captura('fa-fuente-en-la-mano');
+    const f = await zona('chasis-fuente');
+    await clicEn(f.x, f.y);
+    await esperar(1500);
+    console.log('fuente →', await mensaje());
+    await acercarA('fuente', 1);
+    await captura('fb-fuente-puesta');
+    await acercarA('fuente-atras', 0);
+    await captura('fc-fuente-atras');
+    await abrir('armado-guiado-11');
+    await acercarA('fuente', 0);
+    await captura('fd-paso11-cables');
+    process.exit(0);
+  }
+
   if (process.argv.includes('--solo-frente')) {
     // Chasis del paso 10 visto de frente y desde el lado cerrado, con "ver a través"
     await abrir('armado-guiado-10');

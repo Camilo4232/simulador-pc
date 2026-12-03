@@ -68,8 +68,14 @@ export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 0.8 + PLACA_CM / 2, y:
 /** Escudo de puertos traseros, puesto de fábrica (en la placa): plano a 0,75 cm del borde y la abertura ATX de
  *  15,9 × 4,45 cm. */
 export const ESCUDO_IO = { x: -PLACA_CM / 2 - 0.75, z0: -12.5, z1: 3.4, y0: -0.6, y1: 3.85 };
-/** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta. */
-export const FUENTE = { largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8 };
+/** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta.
+ *  En coordenadas de la fuente (y desde abajo, z hacia el vidrio): el centro de la entrada C14 atrás (medida en la foto
+ *  de Corsair, con la fuente puesta con el ventilador abajo) y la salida del haz de cables adelante. */
+export const FUENTE = {
+  largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8,
+  enchufe: { y: 4.33, z: -5.13 },
+  salida: { y: 6.4, z: 1.5 },
+};
 /** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y.
  *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. Medidas sobre las fotos de
  *  MSI: el conector de 8 pines está a 12,9 cm del soporte y la pestaña del tornillo a 10,9 cm de alto (la tarjeta es
@@ -151,6 +157,9 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   'chasis-placa': { zona: 'chasis-placa', distancia: 78, desde: [-0.2, 0.18, 1] },
   // Paso 8: la fuente abajo y los conectores de 24 y 8 pines arriba, en el mismo cuadro
   'chasis-fuente': { zona: 'chasis-fuente', distancia: 104, desde: [0.15, 0.28, 1], centro: [-5, 25, 0] },
+  // La fuente de cerca: desde el vidrio y desde atrás del chasis (el enchufe y el interruptor)
+  fuente: { zona: 'chasis-fuente', distancia: 46, desde: [0.35, 0.3, 1] },
+  'fuente-atras': { zona: 'chasis-fuente', distancia: 40, desde: [-1, 0.22, 0.3] },
   frontal: { zona: 'chasis-placa', distancia: 72, desde: [0.3, 0.12, 1], centro: [2, 20, 0] },
   // Paso 10: centrado en la tarjeta (ranura superior), un poco desde el frente para ver su canto y el brazo
   gpu: { zona: 'PCIE_SUP', distancia: 82, desde: [0.3, 0.28, 1], centro: [-10, 26, -3] },
