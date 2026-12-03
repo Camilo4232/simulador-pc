@@ -2,6 +2,7 @@
 // estado del armado (el mismo reductor que usa el dibujo 2D). Código imperativo de three.js; React solo lo monta.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { componente } from '../../data/componentes';
@@ -574,10 +575,15 @@ export class Mundo {
     const usb = punto('USB_TORRE');
     if (usb && e.cables.tablet) {
       const ini = this.escritorio.salidaTableta;
+      // Enchufe USB-C en el canto de atrás de la tableta (el cable sale de su cola, hacia −z)
+      const enchufeUsb = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.42, 1.4, 2, 0.15), negro);
+      enchufeUsb.position.copy(ini).add(v3(0, 0, 0.7));
+      enchufeUsb.castShadow = true;
+      this.cablesEscritorio.add(enchufeUsb);
       const x = usb.x - 0.8;
       tubo(ordenados
         ? [ini, v3(ini.x, 0.5, F + 0.9), v3(x, 0.5, F + 0.9), v3(x, 0.5, usb.z - 3), v3(x, usb.y, usb.z - 3), usb]
-        : [ini, v3(ini.x + 3, 0.6, ini.z - 10), v3(-22, 0.7, -35), v3(usb.x - 8, 0.8, usb.z - 5), v3(usb.x - 1, usb.y - 9, usb.z - 5), fuera(usb, 2.5), usb], 0.2);
+        : [ini, v3(ini.x, 0.5, ini.z - 8), v3(-22, 0.7, -35), v3(usb.x - 8, 0.8, usb.z - 5), v3(usb.x - 1, usb.y - 9, usb.z - 5), fuera(usb, 2.5), usb], 0.2);
     }
     if (usb && e.cables.combo) {
       // Receptor del teclado y mouse: un USB corto enchufado en el panel trasero

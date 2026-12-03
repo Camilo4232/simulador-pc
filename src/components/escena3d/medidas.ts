@@ -180,6 +180,8 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   // El teclado, el mouse y la tableta sobre la mesa (para revisarlos de cerca)
   perifericos: { zona: 'UPS', distancia: 78, desde: [0.2, 0.8, 0.75], centro: [MONITOR.x, 2, 16] },
   teclado: { zona: 'UPS', distancia: 46, desde: [0.45, 0.55, 0.9], centro: [MONITOR.x + 22, 2, 17] },
+  // La tableta desde adelante a la izquierda (a su izquierda está la UPS), para ver el cable y la presilla del lápiz
+  tableta: { zona: 'UPS', distancia: 40, desde: [-0.4, 0.8, 0.5], centro: [MONITOR.x - 38, 1, 9] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   caja: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   bolsa: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },

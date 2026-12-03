@@ -80,3 +80,10 @@ dentro del simulador.
   tecla, el perfil en cuña, la franja de botones y la silueta del mouse. Las fotos se usaron solo para medir. El teclado
   y el mouse del simulador no llevan el logo de la marca; las leyendas son de la distribución de Latinoamérica y los
   íconos están dibujados en código.
+- Wacom One M (CTC6110WL): medidas de la hoja de datos de Wacom (252 × 181 × 8 mm, área activa de 216 × 135 mm,
+  <https://estore.wacom.com/media/sebwite/productdownloads//6/6/661399_wacomone_factsheet_en_tablet.pdf>), el orden de
+  las partes del canto según el manual (<https://101.wacom.com/userhelp/en/Features_WacomOneS-M.htm>) y la foto oficial
+  de arriba publicada en la reseña de Chrome Unboxed
+  (<https://chromeunboxed.com/wacom-one-m-2023-review-the-wireless-wonder-for-aspiring-chromebook-artists/>) para la
+  grilla de cruces, la luz, el borde blanco, la presilla y el lápiz. Las fotos se usaron solo para medir; la tableta del
+  simulador no lleva el logo de la marca.

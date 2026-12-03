@@ -1,6 +1,6 @@
 // Escritorio del paso 12, hecho en código: mesa de madera, monitor ASUS ProArt PA278QGV (en detalle en monitor.ts),
-// teclado y mouse Logitech MK540 (en detalle en combo.ts), tableta Wacom One M y la UPS. Lo que el documento no trae
-// (forma de la UPS) es esquema. Sin logos: las marcas van solo como texto.
+// teclado y mouse Logitech MK540 (en detalle en combo.ts), tableta Wacom One M (en tableta.ts) y la UPS. Lo que el
+// documento no trae (forma de la UPS) es esquema. Sin logos: las marcas van solo como texto.
 //
 // Ejes del escritorio: x a lo ancho, y hacia arriba desde la superficie, z hacia quien mira (el monitor en −z).
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import { MONITOR, UPS3D } from './medidas';
 import { mouse, teclado } from './combo';
 import { crearPa278qgv } from './monitor';
 import type { Materiales } from './modelos';
+import { PUERTO_TABLETA, tableta } from './tableta';
 
 export interface EscritorioModelo {
   grupo: THREE.Group;
@@ -37,95 +38,11 @@ function en<T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T 
   return o;
 }
 
-/** Losa con esquinas redondeadas en planta (ancho × fondo), extruida hacia arriba `alto`, con bisel. */
-function losa(ancho: number, fondo: number, alto: number, r: number, mat: THREE.Material, bisel = 0.15): THREE.Mesh {
-  const s = new THREE.Shape();
-  const [a, b] = [ancho / 2 - bisel, fondo / 2 - bisel];
-  const rr = Math.max(0.01, r - bisel);
-  s.moveTo(-a + rr, -b);
-  s.lineTo(a - rr, -b);
-  s.absarc(a - rr, -b + rr, rr, -Math.PI / 2, 0, false);
-  s.lineTo(a, b - rr);
-  s.absarc(a - rr, b - rr, rr, 0, Math.PI / 2, false);
-  s.lineTo(-a + rr, b);
-  s.absarc(-a + rr, b - rr, rr, Math.PI / 2, Math.PI, false);
-  s.lineTo(-a, -b + rr);
-  s.absarc(-a + rr, -b + rr, rr, Math.PI, Math.PI * 1.5, false);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, alto - 2 * bisel), bevelEnabled: true, bevelThickness: bisel, bevelSize: bisel, bevelSegments: 3, curveSegments: 16 });
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, bisel, 0);
-  const m = new THREE.Mesh(geo, mat);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-}
-
 // El monitor ProArt PA278QGV está en detalle en monitor.ts (medido en las fotos de ASUS).
 
 // El teclado y el mouse Logitech MK540 están en detalle en combo.ts (medidos en las fotos de Logitech).
 
-// --- Tableta Wacom One M --------------------------------------------------------------------------------------------
-
-export function tableta(): THREE.Group {
-  const g = new THREE.Group();
-  // 27,7 × 18,9 cm y 0,9 cm de grosor (tamaño mediano)
-  const [A, F] = [27.7, 18.9];
-  const cuerpo = losa(A, F, 0.9, 1.0, new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.55 }), 0.25);
-  g.add(cuerpo);
-  // Área activa: superficie un poco más áspera, con las cuatro esquinas marcadas
-  const area = texturaDibujada('wacom-area', 864, 540, (c, w, h) => {
-    c.fillStyle = '#26282c';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#8d939a';
-    c.lineWidth = 6;
-    const l = 40;
-    for (const [x, y, sx, sy] of [[8, 8, 1, 1], [w - 8, 8, -1, 1], [8, h - 8, 1, -1], [w - 8, h - 8, -1, -1]] as const) {
-      c.beginPath();
-      c.moveTo(x, y + sy * l);
-      c.lineTo(x, y);
-      c.lineTo(x + sx * l, y);
-      c.stroke();
-    }
-  });
-  const activa = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 13.5), new THREE.MeshStandardMaterial({ map: area, roughness: 0.85 }));
-  activa.rotation.x = -Math.PI / 2;
-  activa.position.set(0, 0.91, 0.6);
-  activa.receiveShadow = true;
-  g.add(activa);
-  // Nombre (solo texto) en el borde de arriba y el puerto USB-C en el canto de atrás
-  const nombre = texturaDibujada('wacom-nombre', 512, 64, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#9aa0a6';
-    c.font = '600 40px "Segoe UI", Arial, sans-serif';
-    c.textBaseline = 'middle';
-    c.fillText('Wacom One', 4, h / 2);
-  });
-  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.5), new THREE.MeshStandardMaterial({ map: nombre, transparent: true }));
-  rotulo.rotation.x = -Math.PI / 2;
-  rotulo.position.set(-A / 2 + 3.2, 0.905, -F / 2 + 1.3);
-  g.add(rotulo);
-  g.add(en(bloque(0.9, 0.3, 0.2, new THREE.MeshStandardMaterial({ color: 0x050506 }), 0.1), 13, 0.3, -F / 2 - 0.02));
-  // Lápiz: cuerpo delgado, punta, botón lateral y extremo de otro color
-  const lapiz = new THREE.Group();
-  const cuerpoLapiz = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 13.5, 20), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.4 }));
-  lapiz.add(cuerpoLapiz);
-  const punta = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.4, 20), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.5 }));
-  punta.rotation.x = Math.PI;
-  punta.position.y = -7.45;
-  lapiz.add(punta);
-  const extremo = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 20), new THREE.MeshStandardMaterial({ color: 0x8b8f95, metalness: 0.6, roughness: 0.35 }));
-  extremo.position.y = 7.2;
-  lapiz.add(extremo);
-  const boton = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.25), new THREE.MeshStandardMaterial({ color: 0x15161a }));
-  boton.position.set(0, -3, 0.42);
-  lapiz.add(boton);
-  for (const o of lapiz.children) o.castShadow = true;
-  lapiz.rotation.z = Math.PI / 2;
-  lapiz.rotation.y = 0.3;
-  lapiz.position.set(0.5, 1.35, 6.5);
-  g.add(lapiz);
-  return g;
-}
+// La tableta Wacom One M está en detalle en tableta.ts (medidas de Wacom y su foto oficial).
 
 // --- UPS ----------------------------------------------------------------------------------------------------------
 
@@ -206,8 +123,9 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
   const mou = mouse();
   mou.position.set(x + 34, 0, 18);
   g.add(mou);
+  // La tableta entre la UPS (que llega hasta x = −54,5) y el teclado, sin tocar ninguno
   const tab = tableta();
-  tab.position.set(x - 42, 0, 14);
+  tab.position.set(x - 36.5, 0, 15);
   g.add(tab);
 
   const u = ups(nombres.ups);
@@ -219,7 +137,8 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
     pantalla: mon.pantalla,
     upsPantalla: u.pantalla,
     entradaMonitor: mon.entrada.clone().add(new THREE.Vector3(x, 0, z)),
-    salidaTableta: new THREE.Vector3(x - 42 + 13, 0.6, 8),
+    // El cable de la tableta sale de la cola del enchufe USB-C (1,4 cm), en el canto de atrás
+    salidaTableta: PUERTO_TABLETA.clone().add(tab.position).add(new THREE.Vector3(0, 0, -1.4)),
     tomaUps: new THREE.Vector3(UPS3D.x + 3, UPS3D.alto - 4, UPS3D.z - UPS3D.fondo / 2),
   };
 }

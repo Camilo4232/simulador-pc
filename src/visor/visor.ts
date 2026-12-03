@@ -19,7 +19,7 @@ import { crearPlaca } from '../components/escena3d/placa';
 import { crearNv3 } from '../components/escena3d/ssd';
 import { crearVentilador120 } from '../components/escena3d/ventilador';
 import { mouse, teclado } from '../components/escena3d/combo';
-import { tableta } from '../components/escena3d/escritorio';
+import { tableta } from '../components/escena3d/tableta';
 
 interface Vista {
   nombre: string;

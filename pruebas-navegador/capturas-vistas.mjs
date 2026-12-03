@@ -256,14 +256,25 @@ try {
   }
 
   if (process.argv.includes('--perifericos')) {
-    // Teclado, mouse y tableta sobre la mesa en el paso 12: de arriba y de cerca
+    // Teclado, mouse y tableta sobre la mesa en el paso 12, con los cables conectados (las zonas se ven desde la vista
+    // inicial): de arriba, de cerca y la tableta desde atrás con su cable, suelto y ordenado
     await abrir('armado-guiado-12');
+    for (const [item, z] of [['cable-monitor', 'GPU_DP'], ['tablet', 'USB_TORRE'], ['combo', 'USB_TORRE'], ['cable-torre', 'UPS']]) {
+      await clic(`[data-pieza="${item}"]`);
+      const p = await zona(z);
+      await clicEn(p.x, p.y);
+    }
     await acercarA('perifericos', 0);
     await captura('pa-perifericos');
     await acercarA('teclado', 0);
     await captura('pb-teclado-y-mouse');
     await girar(-0.3, -0.05);
     await captura('pc-teclado-de-lado');
+    await acercarA('tableta', 0);
+    await captura('pd-tableta-atras');
+    await clic('[data-accion="ordenar-escritorio"]');
+    await esperar(900);
+    await captura('pe-tableta-atras-ordenado');
     process.exit(0);
   }
 
