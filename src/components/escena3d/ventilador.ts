@@ -1,5 +1,5 @@
-// Ventilador de 120 mm hecho en código, para el chasis (los tres Corsair RS120 del FRAME 4000D RS), la fuente y el
-// disipador de prueba. Medidas del formato: 120 × 120 × 25 mm, tornillos a 105 mm. Marco negro con esquinas
+// Ventilador de 120 mm hecho en código, para el disipador de prueba (el chasis y la fuente traen los suyos). Medidas
+// del formato: 120 × 120 × 25 mm, tornillos a 105 mm. Marco negro con esquinas
 // redondeadas, pared circular, cuatro brazos del motor del lado de salida y rotor con aspas barridas (aspas.ts). Sin
 // logos: la tapa del cubo solo lleva un aro.
 //

@@ -1,15 +1,16 @@
 // Modelos 3D hechos en código (sin archivos externos). Medidas en cm. El resto son proporciones de cada formato, en
 // esquema. Las piezas modeladas en detalle tienen su propio archivo: placa.ts (ASUS B850M-A), gpu.ts (RTX 5060),
-// freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB), cpu.ts (Ryzen 5 9600X) y ssd.ts (Kingston NV3).
+// freezer.ts (Freezer 36), memoria.ts (KLEVV URBANE V RGB), cpu.ts (Ryzen 5 9600X), ssd.ts (Kingston NV3) y
+// fuente.ts (Corsair CX650).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { crearFrame4000D } from './chasis';
 import { crearRyzen } from './cpu';
 import { crearKlevv } from './memoria';
 import { crearNv3 } from './ssd';
-import { crearCx650 } from './fuente';
 import { crearVentilador120 } from './ventilador';
-import { BOLSA, CAJA, DIMM, TAPETE } from './medidas';
-import { texturaCaja, texturaGrabado, texturaTapete } from './texturas';
+import { BOLSA, CAJA, DIMM, FUENTE, TAPETE } from './medidas';
+import { texturaCaja, texturaGrabado, texturaMalla, texturaRotulo, texturaTapete } from './texturas';
 
 export interface Materiales {
   metal: THREE.MeshStandardMaterial;
@@ -201,12 +202,53 @@ export function crearDisipadorTorre(m: Materiales, alto: number, dosVentiladores
 
 // --- Chasis, fuente y tarjeta gráfica ------------------------------------------------------------------------------
 
-// El chasis (Corsair FRAME 4000D RS) está en chasis.ts.
-export { crearChasis, type CaraChasis, type ChasisModelo } from './chasis';
+/** Cara del chasis que se vuelve transparente cuando mira hacia la cámara (opción "ver a través"). */
+export interface CaraChasis {
+  mats: THREE.MeshStandardMaterial[];
+  /** Contorno de la cara: aparece al aclararla, para que la torre no se vea cortada. */
+  bordes: THREE.LineBasicMaterial[];
+  /** Centro y normal hacia afuera, en el sistema del chasis. */
+  centro: THREE.Vector3;
+  normal: THREE.Vector3;
+}
 
-/** Fuente ATX con el ventilador hacia abajo: la Corsair CX650, modelada en detalle en fuente.ts. */
+export interface ChasisModelo {
+  grupo: THREE.Group;
+  caras: CaraChasis[];
+  vidrio: THREE.Group;
+  separadores: THREE.Mesh[];
+  /** Tapas de los slots de expansión, de arriba hacia abajo. */
+  tapas: THREE.Object3D[];
+  ventiladores: THREE.Object3D[];
+}
+
+/** Corsair FRAME 4000D RS abierto: está en detalle en chasis.ts. */
+export function crearChasis(m: Materiales): ChasisModelo {
+  return crearFrame4000D(m);
+}
+
+/** Fuente ATX en esquema (la de prueba de 450 W; la CX650 del armado está en fuente.ts): ventilador hacia abajo y su
+ *  nombre en el costado. */
 export function crearFuente(m: Materiales, nombre: string, largo: number): THREE.Group {
-  return crearCx650(m, nombre, largo);
+  const g = new THREE.Group();
+  const caja = bloque(largo, FUENTE.alto, FUENTE.ancho, new THREE.MeshStandardMaterial({ color: 0x1a1b1e, metalness: 0.4, roughness: 0.5 }), 0.25);
+  caja.position.x = largo / 2;
+  g.add(caja);
+  const tex = texturaMalla();
+  tex.repeat.set(4, 4);
+  const rejilla = new THREE.Mesh(new THREE.CircleGeometry(5.6, 40), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.6, roughness: 0.5 }));
+  rejilla.rotation.x = Math.PI / 2;
+  rejilla.position.set(largo / 2, -0.01, 0);
+  g.add(rejilla);
+  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(largo * 0.8, 1.6), new THREE.MeshStandardMaterial({ map: texturaRotulo(nombre), roughness: 0.6 }));
+  rotulo.position.set(largo / 2, FUENTE.alto / 2, FUENTE.ancho / 2 + 0.01);
+  g.add(rotulo);
+  // Salida de cables (fuente no modular)
+  g.add(en(bloque(0.3, 2.4, 3.0, m.negro, 0.1), largo + 0.1, FUENTE.alto - 3.4, 1.5));
+  // Atrás: enchufe de poder (donde llega el cable, igual que en la CX650) e interruptor
+  g.add(en(bloque(0.4, 2.2, 3.0, m.negro, 0.1), -0.15, FUENTE.enchufe.y - 1.1, FUENTE.enchufe.z));
+  g.add(en(bloque(0.4, 1.4, 0.9, new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5 }), 0.08), -0.15, FUENTE.enchufe.y - 0.7, FUENTE.enchufe.z + 2.4));
+  return g;
 }
 
 // El escritorio (monitor, teclado y mouse, tableta y UPS) está en escritorio.ts.

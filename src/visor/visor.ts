@@ -6,17 +6,18 @@
 //   fondo=hex   color de fondo (por defecto 24272c)
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { crearFrame4000D } from '../components/escena3d/chasis';
 import { crearFreezer36 } from '../components/escena3d/freezer';
+import { CHASIS3D } from '../components/escena3d/medidas';
+import { crearCx650 } from '../components/escena3d/fuente';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearRyzen } from '../components/escena3d/cpu';
 import { crearMateriales, type Materiales } from '../components/escena3d/modelos';
 import { crearKlevv } from '../components/escena3d/memoria';
 import { crearPlaca } from '../components/escena3d/placa';
 import { crearNv3 } from '../components/escena3d/ssd';
-import { crearCx650 } from '../components/escena3d/fuente';
 import { crearVentilador120 } from '../components/escena3d/ventilador';
 import { mouse, tableta, teclado } from '../components/escena3d/escritorio';
-import { crearChasis } from '../components/escena3d/chasis';
 
 interface Vista {
   nombre: string;
@@ -105,18 +106,37 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Tornillo (media luna)', dir: v(-1, 0.5, 0.3), arriba: ARRIBA },
     ],
   },
+  fuente: {
+    // Como va en el chasis: ventilador abajo, el enchufe atrás (−x) y la calcomanía hacia el vidrio (+z)
+    crear: (m) => crearCx650(m),
+    vistas: [
+      { nombre: 'Lado del vidrio (calcomanía)', dir: v(0.08, 0.12, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos desde atrás', dir: v(-0.85, 0.55, 0.75), arriba: ARRIBA },
+      { nombre: 'Atrás (enchufe e interruptor)', dir: v(-1, 0.08, 0.06), arriba: ARRIBA },
+      { nombre: 'Abajo (ventilador)', dir: v(0.12, -1, 0.15), arriba: v(-1, 0, 0) },
+      { nombre: 'Arriba (etiqueta de datos)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
+      { nombre: 'Adelante (salida de cables)', dir: v(1, 0.25, 0.35), arriba: ARRIBA },
+    ],
+  },
+  chasis: {
+    // Vacío y cerrado: el vidrio donde lo pone mundo.ts (z = W/2 + 0,25); frente en +x y el vidrio en +z
+    crear: (m) => {
+      const c = crearFrame4000D(m);
+      c.vidrio.position.z = CHASIS3D.ancho / 2 + 0.25;
+      return c.grupo;
+    },
+    vistas: [
+      { nombre: 'Frente', dir: v(1, 0.12, 0.02), arriba: ARRIBA },
+      { nombre: 'Tres cuartos (frente y vidrio)', dir: v(0.75, 0.35, 1), arriba: ARRIBA },
+      { nombre: 'Atrás', dir: v(-1, 0.12, 0.02), arriba: ARRIBA },
+      { nombre: 'Lado cerrado', dir: v(-0.05, 0.1, -1), arriba: ARRIBA },
+      { nombre: 'Arriba', dir: v(0.2, 1, 0.25), arriba: v(-1, 0, 0) },
+      { nombre: 'Lado del vidrio', dir: v(0.02, 0.1, 1), arriba: ARRIBA },
+    ],
+  },
 };
 
 Object.assign(PIEZAS, {
-  chasis: {
-    crear: (m: Materiales) => crearChasis(m).grupo,
-    vistas: [
-      { nombre: 'Frente (malla y ventiladores)', dir: v(1, 0.15, 0.25), arriba: ARRIBA },
-      { nombre: 'Lado del vidrio', dir: v(0.35, 0.25, 1), arriba: ARRIBA },
-      { nombre: 'Atrás', dir: v(-1, 0.2, 0.35), arriba: ARRIBA },
-      { nombre: 'Arriba (techo y puertos)', dir: v(0.5, 1, 0.4), arriba: ARRIBA },
-    ],
-  },
   perifericos: {
     crear: () => {
       const g = new THREE.Group();
@@ -133,15 +153,6 @@ Object.assign(PIEZAS, {
       { nombre: 'Tres cuartos', dir: v(0.5, 0.6, 0.9), arriba: ARRIBA },
       { nombre: 'Frente', dir: v(0, 0.25, 1), arriba: ARRIBA },
       { nombre: 'Costado', dir: v(1, 0.3, 0.3), arriba: ARRIBA },
-    ],
-  },
-  fuente: {
-    crear: (m: Materiales) => crearCx650(m, 'Corsair CX650', 12.5),
-    vistas: [
-      { nombre: 'Costado (etiqueta, hacia el vidrio)', dir: v(0.15, 0.2, 1), arriba: ARRIBA },
-      { nombre: 'Tres cuartos (frente, salida de cables)', dir: v(0.9, 0.5, 0.8), arriba: ARRIBA },
-      { nombre: 'Atrás (enchufe y panal)', dir: v(-1, 0.25, -0.35), arriba: ARRIBA },
-      { nombre: 'Abajo (ventilador)', dir: v(0.3, -1, 0.35), arriba: ARRIBA },
     ],
   },
   ventilador: {

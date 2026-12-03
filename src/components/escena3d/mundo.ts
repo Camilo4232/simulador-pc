@@ -9,7 +9,7 @@ import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
   ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, CONECTORES, DIMM, DISIPADOR_M2, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO,
-  FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
+  FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PASACABLES_Y, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
   crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente,
@@ -17,6 +17,7 @@ import {
   type EscritorioModelo, type Materiales,
 } from './modelos';
 import { crearFreezer36 } from './freezer';
+import { crearCx650 } from './fuente';
 import { crearGpu } from './gpu';
 import { crearPlaca, type PlacaModelo } from './placa';
 import { mapaTrenzado } from './acabados';
@@ -176,7 +177,7 @@ export class Mundo {
     this.grupoMesa.add(crearCaja(componente('board').referencia), crearBolsa());
     this.chasis = crearChasis(m);
     this.fuentes = {
-      psu: crearFuente(m, componente('psu').referencia, FUENTE.largo),
+      psu: crearCx650(m),
       'test-psu-450': crearFuente(m, componente('test-psu-450').referencia, 14),
     };
     // Luz dentro del chasis (por el lado abierto), para que el interior oscuro no quede negro
@@ -485,7 +486,7 @@ export class Mundo {
       const mano = e.seleccion === id && !puesta;
       f.visible = puesta || mano;
       const fuera = v3(FUENTE.x + 4, 6, W / 2 + 14);
-      this.mover(f, puesta ? v3(FUENTE.x, 0.8, 0) : fuera, new THREE.Euler(0, 0, 0), mano, fuera);
+      this.mover(f, puesta ? v3(FUENTE.x, FUENTE.y, 0) : fuera, new THREE.Euler(0, 0, 0), mano, fuera);
     }
 
     // Brazo antipandeo: de la cubierta al borde inferior de la tarjeta, cerca del frente
@@ -519,7 +520,8 @@ export class Mundo {
       upsMat.needsUpdate = true;
     }
     const led = this.chasis.grupo.getObjectByName('led-encendido') as THREE.Mesh | undefined;
-    if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0x4cc26a : 0x000000);
+    // El aro del botón se prende blanco, como en el FRAME 4000D
+    if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0xdfe9ff : 0x000000);
 
     const ordenados = !!e.flags['ordenar-escritorio'];
     const clave = JSON.stringify([e.cables['cable-monitor'], e.cables.tablet, e.cables.combo, e.cables['cable-torre'], e.piezas.PCIE_SUP, e.piezas.PCIE_INF, ordenados]);
@@ -574,7 +576,7 @@ export class Mundo {
     }
     if (e.cables['cable-torre']) {
       // Cable de poder: del enchufe de la fuente (atrás, abajo) a la UPS
-      const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, 0.8 + FUENTE.alto - 3.1, -3.5));
+      const enchufe = this.torre.localToWorld(v3(FUENTE.x - 0.4, FUENTE.y + FUENTE.enchufe.y, FUENTE.enchufe.z));
       const toma = this.escritorio.tomaUps;
       tubo(ordenados
         ? [enchufe, fuera(enchufe, 2.5), v3(enchufe.x, 0.5, enchufe.z - 2.5), v3(enchufe.x, 0.5, F + 1.8), v3(toma.x, 0.5, F + 1.8), v3(toma.x, 0.5, toma.z - 2.5), fuera(toma, 2.5), toma]
@@ -607,7 +609,7 @@ export class Mundo {
     const detras = BANDEJA_Z - 1.1;
     const pasacables = PLACA_EN_CHASIS.x + PLACA_CM / 2 + 2.4;
     const largoFuente = fuente === 'test-psu-450' ? 14 : FUENTE.largo;
-    const salida = v3(FUENTE.x + largoFuente + 0.4, 0.8 + FUENTE.alto - 2.2, 1.5);
+    const salida = v3(FUENTE.x + largoFuente + 0.4, FUENTE.y + FUENTE.salida.y, FUENTE.salida.z);
     // Los cables de la fuente llevan funda trenzada; los del panel frontal, la funda lisa
     const negro = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.68, normalMap: mapaTrenzado() });
     negro.normalScale.set(0.9, 0.9);
@@ -623,8 +625,8 @@ export class Mundo {
     // Ordenados: bajan detrás de la bandeja y salen por los pasacables junto al conector
     const atras = v3(salida.x - 2, salida.y, detras);
     const enConector = (id: keyof typeof CONECTORES, alto: number) => enChasis(CONECTORES[id][0], alto, CONECTORES[id][1]);
-    // Pasacables de goma junto al borde derecho de la placa (centros a 25, 32 y 39 cm del piso): el más cercano
-    const pasaCercano = (y: number) => [25, 32, 39].reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+    // Pasacables de goma junto al borde derecho de la placa: el más cercano
+    const pasaCercano = (y: number) => PASACABLES_Y.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
     if (fuente && e.cables['cable-24']) {
       const fin = enConector('ATX24', 1.4);
       tubo(ordenados
@@ -643,16 +645,17 @@ export class Mundo {
         ? [salida, atras, v3(pasacables, 14, detras), v3(pasacables, 18, BANDEJA_Z + 1.2), fin.clone().add(v3(0.5, -3, 1.2)), fin]
         : [salida, fuera(2), v3(salida.x + 5, 14, 9), v3(fin.x - 4, fin.y + 3, fin.z + 4), fin], 0.32);
     }
-    // Panel frontal (arriba, al frente) → cabezales: audio, ventilador y panel en el borde de abajo de la placa; los
-    // USB internos en el borde derecho (entran por el pasacables de al lado)
-    const frente = v3(L / 2 - 3, H - 4, W / 2 - 4);
+    // Panel frontal (la barra de puertos está abajo, al frente: los cables suben por detrás de los ventiladores) →
+    // cabezales: audio, ventilador y panel en el borde de abajo de la placa; los USB internos en el borde derecho (entran
+    // por el pasacables de al lado)
+    const frente = v3(L / 2 - 5.2, CHASIS3D.cubierta + 0.8, W / 2 - 5);
     const cabezales = ['AUDIO', 'USBC', 'USB3', 'PANEL', 'CHA_FAN'] as const;
     const alDerecho = (id: string) => id === 'USB3' || id === 'USBC';
     (['cable-power', 'cable-usb3', 'cable-usbc', 'cable-audio', 'cable-fans'] as const).forEach((k, i) => {
       const destino = cabezales.find((c) => c === e.cables[k]);
       if (!destino) return;
       const fin = enConector(destino, 0.9);
-      const inicio = k === 'cable-fans' ? v3(L / 2 - 4, 25, -2) : frente.clone().add(v3(0, -i * 0.4, 0));
+      const inicio = k === 'cable-fans' ? v3(L / 2 - 5, 25, -2) : frente.clone().add(v3(0, i * 0.4, 0));
       const pasa = pasaCercano(fin.y);
       const ordenado = alDerecho(destino)
         ? [inicio, v3(L / 2 - 4.5, inicio.y, detras), v3(L / 2 - 4.5, pasa, detras), v3(pasacables, pasa, detras), v3(pasacables, pasa, BANDEJA_Z + 1.2),

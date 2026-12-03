@@ -56,20 +56,30 @@ export const CONECTORES = {
 
 // --- Chasis (pasos 6 a 11) -------------------------------------------------------------------------------------
 // Corsair FRAME 4000D RS visto de lado, sin el panel de vidrio: atrás a la izquierda (−x), frente a la derecha (+x),
-// el lado abierto hacia la cámara (+z). Proporciones de media torre, en esquema (el documento no trae sus medidas).
-export const CHASIS3D = { largo: 46, alto: 48, ancho: 23, cubierta: 11 };
-/** Bandeja de la placa (pared del fondo) y altura de los separadores. */
-export const BANDEJA_Z = -CHASIS3D.ancho / 2 + 2;
+// el lado abierto hacia la cámara (+z), y = 0 en el piso. Medidas del fabricante: 487 × 239 × 486 mm (con las patas).
+// Lo demás se midió en las fotos de la reseña de TechPowerUp: patas de 1,9 cm, la cubierta de la fuente a 11,9 cm del
+// piso y el borde de arriba de la placa a 5 cm del techo.
+export const CHASIS3D = { largo: 48.7, alto: 48.6, ancho: 23.9, cubierta: 11.9, pies: 1.9, piso: 2.2 };
+/** Bandeja de la placa (pared del fondo; detrás quedan 3 cm para los cables) y altura de los separadores. */
+export const BANDEJA_Z = -CHASIS3D.ancho / 2 + 3;
 export const SEPARADOR = 0.6;
 /** Placa montada: su origen (PCB) en el mundo. Queda parada: x igual, z de la placa → −y, y de la placa → +z. El borde
  *  trasero queda a 0,8 cm del panel trasero, para que el escudo de puertos (que viene puesto en la placa) llene la
  *  abertura del panel. */
-export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 0.8 + PLACA_CM / 2, y: CHASIS3D.alto - 3.5 - PLACA_CM / 2, z: BANDEJA_Z + SEPARADOR + GROSOR_PCB };
+export const PLACA_EN_CHASIS = { x: -CHASIS3D.largo / 2 + 0.8 + PLACA_CM / 2, y: CHASIS3D.alto - 5 - PLACA_CM / 2, z: BANDEJA_Z + SEPARADOR + GROSOR_PCB };
+/** Pasacables de goma de la bandeja, junto al borde derecho de la placa: altura del centro de cada uno (5 cm de alto). */
+export const PASACABLES_Y = [23.5, 30, 36.5];
 /** Escudo de puertos traseros, puesto de fábrica (en la placa): plano a 0,75 cm del borde y la abertura ATX de
  *  15,9 × 4,45 cm. */
 export const ESCUDO_IO = { x: -PLACA_CM / 2 - 0.75, z0: -12.5, z1: 3.4, y0: -0.6, y1: 3.85 };
-/** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta. */
-export const FUENTE = { largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8 };
+/** Fuente Corsair CX650: 125 mm de largo (documento), formato ATX de 150 × 86 mm. Atrás y abajo, en la cubierta.
+ *  En coordenadas de la fuente (y desde abajo, z hacia el vidrio): el centro de la entrada C14 atrás (medida en la foto
+ *  de Corsair, con la fuente puesta con el ventilador abajo) y la salida del haz de cables adelante. */
+export const FUENTE = {
+  largo: 12.5, ancho: 15, alto: 8.6, x: -CHASIS3D.largo / 2 + 0.8, y: CHASIS3D.piso + 0.1,
+  enchufe: { y: 4.33, z: -5.13 },
+  salida: { y: 6.4, z: 1.5 },
+};
 /** Tarjeta gráfica MSI RTX 5060 Shadow 2X: 197 × 120 × 40 mm (documento). En la placa: largo en x, alto en y.
  *  Su soporte (x0) queda en el panel trasero del chasis, donde están las tapas de los slots. Medidas sobre las fotos de
  *  MSI: el conector de 8 pines está a 12,9 cm del soporte y la pestaña del tornillo a 10,9 cm de alto (la tarjeta es
@@ -121,14 +131,15 @@ export const ZONAS_3D: Record<string, Caja3D> = {
   caja: enMesa(CAJA.x, CAJA.alto + 0.6, CAJA.z, CAJA.ancho, 1.2, CAJA.fondo),
   bolsa: enMesa(BOLSA.x, 0.5, BOLSA.z, BOLSA.ancho, 1, BOLSA.fondo),
   'chasis-placa': enChasis(PLACA_EN_CHASIS.x, PLACA_EN_CHASIS.y, BANDEJA_Z + 0.9, PLACA_CM, PLACA_CM, 1.6),
-  'chasis-fuente': enChasis(FUENTE.x + FUENTE.largo / 2, FUENTE.alto / 2 + 0.8, 0, FUENTE.largo, FUENTE.alto, FUENTE.ancho),
+  'chasis-fuente': enChasis(FUENTE.x + FUENTE.largo / 2, FUENTE.alto / 2 + FUENTE.y, 0, FUENTE.largo, FUENTE.alto, FUENTE.ancho),
   GPU8: en('gpu')(GPU.x0 + GPU.conector8, GPU.alto + 0.4, 0.6, 2.6, 1.4, 1.6),
-  // Escritorio: salidas de la GPU, panel trasero de la placa, UPS y botón de encendido (arriba, al frente)
+  // Escritorio: salidas de la GPU, panel trasero de la placa, UPS y botón de encendido (en la barra de puertos de abajo
+  // del frente, como en el FRAME 4000D)
   GPU_DP: en('gpu')(GPU.x0 - 0.45, 4.6, 0.6, 0.9, 7.0, 1.6),
   // Video de la placa (HDMI y DisplayPort, arriba en el panel) y los USB de 5 y 10 Gb/s, más abajo
   PLACA_VIDEO: enChasis(-CHASIS3D.largo / 2 - 0.3, PLACA_EN_CHASIS.y + 9.99, PLACA_EN_CHASIS.z + 1.55, 0.8, 2.6, 2.6),
   USB_TORRE: enChasis(-CHASIS3D.largo / 2 - 0.3, PLACA_EN_CHASIS.y + 4.4, PLACA_EN_CHASIS.z + 1.6, 0.8, 3.6, 2.8),
-  encender: enChasis(CHASIS3D.largo / 2 - 4, CHASIS3D.alto + 0.4, 5, 3, 1.2, 3),
+  encender: enChasis(CHASIS3D.largo / 2 - 0.6, 2.3, 4.1, 1.4, 2.4, 2.4),
   UPS: en('escritorio')(UPS3D.x, UPS3D.alto / 2, UPS3D.z, UPS3D.ancho + 1, UPS3D.alto + 1, UPS3D.fondo + 1),
   socket: enPlaca(SOCKET.x, 0.7, SOCKET.z, SOCKET.pines + 0.8, 1.4, SOCKET.pines + 0.8),
   disipador: enPlaca(SOCKET.x, 3, SOCKET.z, 7.5, 6, 8.4),
@@ -151,6 +162,9 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   'chasis-placa': { zona: 'chasis-placa', distancia: 78, desde: [-0.2, 0.18, 1] },
   // Paso 8: la fuente abajo y los conectores de 24 y 8 pines arriba, en el mismo cuadro
   'chasis-fuente': { zona: 'chasis-fuente', distancia: 104, desde: [0.15, 0.28, 1], centro: [-5, 25, 0] },
+  // La fuente de cerca: desde el vidrio y desde atrás del chasis (el enchufe y el interruptor)
+  fuente: { zona: 'chasis-fuente', distancia: 46, desde: [0.35, 0.3, 1] },
+  'fuente-atras': { zona: 'chasis-fuente', distancia: 40, desde: [-1, 0.22, 0.3] },
   frontal: { zona: 'chasis-placa', distancia: 72, desde: [0.3, 0.12, 1], centro: [2, 20, 0] },
   // Paso 10: centrado en la tarjeta (ranura superior), un poco desde el frente para ver su canto y el brazo
   gpu: { zona: 'PCIE_SUP', distancia: 82, desde: [0.3, 0.28, 1], centro: [-10, 26, -3] },

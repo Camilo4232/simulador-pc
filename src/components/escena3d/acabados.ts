@@ -251,59 +251,6 @@ export function texturaTapaVentilador(): THREE.CanvasTexture {
 }
 
 /**
- * Chapa perforada para mallas (frente y techo del chasis, fuente): mapa de transparencia en grises (blanco = chapa,
- * negro = agujero) que se repite sin costura. `hexagonal` dibuja un panal; si no, agujeros redondos en tresbolillo.
- * `porTile` es cuántos agujeros entran a lo ancho de una repetición y `abierto`, la fracción de agujero. De lejos, el promedio deja ver a través a medias,
- * como una malla de verdad.
- */
-export function mapaPerforado(tipo: 'redondo' | 'hexagonal', porTile = 8, abierto = 0.62): THREE.CanvasTexture {
-  return guardado(`perforado-${tipo}-${porTile}-${abierto}`, () => {
-    const N = 256;
-    const [c, g] = lienzo(N, N);
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, N, N);
-    g.fillStyle = '#000000';
-    const paso = N / porTile;
-    if (tipo === 'redondo') {
-      // Filas a medio paso de altura, corridas medio paso: el tile cierra con un número par de filas
-      const filas = porTile * 2;
-      const dy = N / filas;
-      // Cada agujero ocupa paso × dy de chapa: el radio sale de la fracción abierta (hasta casi tocarse)
-      const r = Math.min(paso * 0.34, Math.sqrt((abierto * paso * dy) / Math.PI));
-      for (let f = -1; f <= filas; f++) {
-        for (let k = -1; k <= porTile; k++) {
-          g.beginPath();
-          g.arc(k * paso + (f % 2 ? paso / 2 : 0), f * dy, r, 0, Math.PI * 2);
-          g.fill();
-        }
-      }
-    } else {
-      // Panal: hexágonos con la punta arriba; dos filas por paso vertical (el tile no es cuadrado: se escala en y)
-      const filas = porTile * 2;
-      const dy = N / filas;
-      const r = (paso / Math.sqrt(3)) * Math.sqrt(abierto);
-      for (let f = -1; f <= filas; f++) {
-        for (let k = -1; k <= porTile; k++) {
-          const cx = k * paso + (f % 2 ? paso / 2 : 0);
-          const cy = f * dy;
-          g.beginPath();
-          for (let i = 0; i < 6; i++) {
-            const a = Math.PI / 6 + (i * Math.PI) / 3;
-            const px = cx + Math.cos(a) * r;
-            const py = cy + Math.sin(a) * r * ((dy * 2) / (paso * Math.sqrt(3)));
-            if (i) g.lineTo(px, py);
-            else g.moveTo(px, py);
-          }
-          g.closePath();
-          g.fill();
-        }
-      }
-    }
-    return texturaDatos(c);
-  });
-}
-
-/**
  * Funda trenzada de un cable: mapa de normales con dos hilos cruzados a ±45°, que pasan uno sobre otro. Con UV donde
  * una unidad mide lo mismo a lo largo y alrededor del cable (geometriaTubo las ajusta así).
  */
@@ -372,13 +319,4 @@ export function texturaDibujada(clave: string, ancho: number, alto: number, dibu
     t.anisotropy = 8;
     return t;
   });
-}
-
-/**
- * Copia de una chapa perforada (mapaPerforado) repetida para cubrir ancho × alto cm (UV de 0 a 1), con agujeros cada
- * `pasoCm`. En el panal el tile es √3 veces más alto que ancho.
- */
-export function perforadoEn(tipo: 'redondo' | 'hexagonal', anchoCm: number, altoCm: number, pasoCm: number, porTile = 8, abierto = 0.62): THREE.CanvasTexture {
-  const tile = porTile * pasoCm;
-  return repetida(mapaPerforado(tipo, porTile, abierto), anchoCm / tile, altoCm / (tipo === 'hexagonal' ? tile * Math.sqrt(3) : tile));
 }

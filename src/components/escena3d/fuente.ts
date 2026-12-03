@@ -1,304 +1,523 @@
-// Fuente Corsair CX650, hecha en código. Formato ATX: 150 mm de ancho y 86 mm de alto; el largo (125 mm) viene del
-// documento. Es no modular: los cables salen juntos por un pasacables al frente. Ventilador de 120 mm en la cara de
-// abajo, detrás de una rejilla de alambre; atrás, chapa en panal con el enchufe IEC C14 y el interruptor. La etiqueta del
-// costado lleva solo texto (modelo, potencia y 80 PLUS Bronze, del documento), sin logos.
+// Fuente Corsair CX650 (2023, no modular) hecha en código. Medidas del fabricante: 150 × 86 × 125 mm, ventilador de
+// 120 mm. Lo demás se midió en las fotos de producto de Corsair, usadas solo como referencia: el panel de atrás (panal
+// de agujeros, interruptor y entrada C14), la rejilla del ventilador, los rebordes de la carcasa y la calcomanía de los
+// costados. Sin el logo de la marca ni los sellos de certificación.
 //
-// Ejes (los mismos que usaba modelos.ts): x a lo largo, desde la cara trasera (x = 0, enchufe) hasta el frente
-// (x = largo, salida de cables); y hacia arriba desde la base (y = 0, donde está el ventilador); z a lo ancho, con la
-// etiqueta en +z (hacia el vidrio del chasis).
+// Ejes: x de atrás (0, el enchufe) hacia adelante (12,5, la salida de cables), y hacia arriba con el ventilador abajo
+// (y = 0), z a lo ancho con +z hacia el vidrio. Así la pone mundo.ts en la cubierta del chasis.
+//
+// Las fotos muestran la fuente con el ventilador arriba; puesta con el ventilador abajo, es la misma girada media vuelta
+// sobre x. Por eso el panel de atrás se dibuja como en la foto y se gira 180°, y en los costados los rebordes que en la
+// foto están junto al ventilador quedan abajo.
 import * as THREE from 'three';
-import { mapasGrano, perforadoEn, texturaDibujada } from './acabados';
-import type { Materiales } from './modelos';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { aspasEnCirculo, geometriaAspa } from './aspas';
 import { FUENTE } from './medidas';
-import { crearVentilador120 } from './ventilador';
+import type { Materiales } from './modelos';
+import { lienzo, textura } from './texturas';
 
-const ALTO = FUENTE.alto;
-const ANCHO = FUENTE.ancho;
-/** Grosor de la chapa y radio de los cantos doblados. */
-const CHAPA = 0.08;
-const R_CANTO = 0.25;
-/** Centro del ventilador (en x desde atrás) y radio de la abertura de abajo. */
-const R_VENT = 5.85;
+const L = FUENTE.largo;
+const H = FUENTE.alto;
+const W = FUENTE.ancho;
+const R = 0.12;
+const PX = 80;
+const NEGRO = '#18181a';
 
-function malla(geo: THREE.BufferGeometry, mat: THREE.Material, sombra = true): THREE.Mesh {
+/** Medidas de la foto del panel de atrás (en mm, ventilador arriba, visto desde atrás). */
+const ATRAS = {
+  panal: { u0: 8, u1: 88, d0: 28.6, d1: 79.3, ancho: 4.2, paso: 5.0 },
+  interruptor: { u0: 95, u1: 109.4, d0: 32.3, d1: 52.9 },
+  entrada: { u0: 110.9, u1: 141.7, d0: 31.4, d1: 55.2, hueco: [25, 17] as const },
+  placa: { u0: 25, u1: 125, d0: 9.5, d1: 25.7 },
+  tornillos: [[5.9, 5.1], [143.9, 5.1], [6.6, 70], [119.7, 79]] as const,
+};
+/** De la foto del panel de atrás al modelo: z = (75 − u) / 10, y = d / 10. */
+const zAtras = (u: number) => (75 - u) / 10;
+const yAtras = (d: number) => d / 10;
+
+// --- Texturas -------------------------------------------------------------------------------------------------------
+
+/** Un lienzo de `ancho` × `alto` cm con la escala p (cm → px). */
+function cara(ancho: number, alto: number): [HTMLCanvasElement, CanvasRenderingContext2D, (cm: number) => number] {
+  const [c, g] = lienzo(Math.round(ancho * PX), Math.round(alto * PX));
+  return [c, g, (cm: number) => cm * PX];
+}
+
+/** Hexágono con vértice arriba, de `ancho` entre caras planas. */
+function hexagono(g: CanvasRenderingContext2D, x: number, y: number, ancho: number) {
+  const r = ancho / Math.sqrt(3);
+  g.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 3;
+    const px = x + r * Math.cos(a);
+    const py = y + r * Math.sin(a);
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.closePath();
+  g.fill();
+}
+
+/**
+ * Panel de atrás: color y máscara de agujeros (blanco = chapa, negro = agujero). Se dibuja en mm como en la foto
+ * (ventilador arriba) y se gira 180°: con el UV de la cara −x, el lienzo queda visto desde atrás con +z a la derecha.
+ */
+function texturasAtras(): { mapa: THREE.CanvasTexture; alfa: THREE.CanvasTexture } {
+  const [c, g, p] = cara(W, H);
+  const [ca, ga] = cara(W, H);
+  const mm = (v: number) => p(v / 10);
+  for (const [ctx, fondo] of [[g, NEGRO], [ga, '#ffffff']] as const) {
+    ctx.fillStyle = fondo;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.translate(c.width, c.height);
+    ctx.rotate(Math.PI);
+  }
+  // Reborde de la tapa (trapecio en el borde del ventilador) y la placa en relieve
+  g.strokeStyle = 'rgba(255,255,255,0.08)';
+  g.lineWidth = mm(0.5);
+  g.beginPath();
+  g.moveTo(mm(21), mm(0.6));
+  g.lineTo(mm(25), mm(4.4));
+  g.lineTo(mm(125), mm(4.4));
+  g.lineTo(mm(129), mm(0.6));
+  g.stroke();
+  const pl = ATRAS.placa;
+  g.fillStyle = '#1d1d20';
+  g.beginPath();
+  g.roundRect(mm(pl.u0), mm(pl.d0), mm(pl.u1 - pl.u0), mm(pl.d1 - pl.d0), mm(2));
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.1)';
+  g.lineWidth = mm(0.4);
+  g.stroke();
+  // Agujeros de los tornillos ATX
+  for (const [u, d] of ATRAS.tornillos) {
+    g.fillStyle = '#0a0a0b';
+    g.beginPath();
+    g.arc(mm(u), mm(d), mm(2.1), 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.12)';
+    g.lineWidth = mm(0.5);
+    g.stroke();
+    ga.fillStyle = '#000';
+    ga.beginPath();
+    ga.arc(mm(u), mm(d), mm(1.6), 0, Math.PI * 2);
+    ga.fill();
+  }
+  // Panal de agujeros hexagonales (vértice arriba), con las filas impares corridas medio paso
+  const h = ATRAS.panal;
+  const pasoV = (h.paso * Math.sqrt(3)) / 2;
+  g.fillStyle = '#050505';
+  ga.fillStyle = '#000';
+  for (let fila = 0, d = h.d0 + 2.6; d <= h.d1 - 2.4; fila++, d += pasoV) {
+    for (let u = h.u0 + 2.5 + (fila % 2) * (h.paso / 2); u <= h.u1 - 2.1; u += h.paso) {
+      hexagono(g, mm(u), mm(d), mm(h.ancho));
+      hexagono(ga, mm(u), mm(d), mm(h.ancho));
+    }
+  }
+  // Hueco de la entrada C14 (adentro va la caja del conector)
+  const e = ATRAS.entrada;
+  const [hu, hd] = e.hueco;
+  const cu = (e.u0 + e.u1) / 2;
+  const cd = (e.d0 + e.d1) / 2;
+  ga.fillRect(mm(cu - hu / 2), mm(cd - hd / 2), mm(hu), mm(hd));
+  return { mapa: textura(c), alfa: textura(ca) };
+}
+
+/** Rebordes de un costado (12,5 × 8,6 cm, ventilador abajo): las ranuras junto al ventilador y el escalón de arriba. */
+function texturaCostado(): THREE.CanvasTexture {
+  const [c, g, p] = cara(L, H);
+  const y = (v: number) => p(H - v);
+  g.fillStyle = NEGRO;
+  g.fillRect(0, 0, c.width, c.height);
+  // Ranuras de la tapa, a 5–12 mm del ventilador
+  g.fillStyle = '#060607';
+  for (const x of [0.37, 11.83]) {
+    g.beginPath();
+    g.roundRect(p(x), y(1.2), p(0.24), p(0.7), p(0.05));
+    g.fill();
+  }
+  // Borde de la tapa junto al ventilador
+  g.fillStyle = 'rgba(255,255,255,0.06)';
+  g.fillRect(0, y(0.16), c.width, p(0.04));
+  // Escalón de la otra tapa, con la lengüeta del centro (a 74,5 mm del ventilador)
+  const linea = (color: string, dy: number, ancho: number) => {
+    g.strokeStyle = color;
+    g.lineWidth = p(ancho);
+    g.beginPath();
+    g.moveTo(p(0.2), y(7.45 + dy));
+    g.lineTo(p(4.8), y(7.45 + dy));
+    g.lineTo(p(5.1), y(7.95 + dy));
+    g.lineTo(p(7.3), y(7.95 + dy));
+    g.lineTo(p(7.6), y(7.45 + dy));
+    g.lineTo(p(12.3), y(7.45 + dy));
+    g.stroke();
+  };
+  linea('#050506', 0, 0.06);
+  linea('rgba(255,255,255,0.1)', -0.05, 0.03);
+  return textura(c);
+}
+
+/** Calcomanía de los costados (negro brillante) con el nombre del modelo, sin el logo de la marca. */
+function texturaCalcomania(): THREE.CanvasTexture {
+  const ancho = L - 0.3;
+  const alto = 4.3;
+  const [c, g, p] = cara(ancho, alto);
+  g.fillStyle = '#0b0b0c';
+  g.beginPath();
+  g.roundRect(0, 0, c.width, c.height, p(0.3));
+  g.fill();
+  // "CX650": letra condensada de 1,25 cm de alto entre 8,0 y 11,7 cm desde atrás
+  g.fillStyle = '#f1f1f1';
+  g.textBaseline = 'alphabetic';
+  g.font = `700 ${Math.round(p(1.75))}px "Bahnschrift", "Arial Narrow", Arial, sans-serif`;
+  const medida = g.measureText('CX650');
+  g.save();
+  g.translate(p(7.85), p(alto / 2 + 0.625));
+  g.scale(p(3.7) / medida.width, 1);
+  g.fillText('CX650', 0, 0);
+  g.restore();
+  return textura(c);
+}
+
+/** Etiqueta de datos (arriba, la cara opuesta al ventilador): solo texto y una tabla, sin sellos. */
+function texturaEtiquetaDatos(): THREE.CanvasTexture {
+  const [c, g, p] = cara(9.6, 6.2);
+  g.fillStyle = '#121214';
+  g.beginPath();
+  g.roundRect(0, 0, c.width, c.height, p(0.15));
+  g.fill();
+  g.fillStyle = '#e9e9e9';
+  g.strokeStyle = '#d8d8d8';
+  g.textBaseline = 'middle';
+  const texto = (t: string, x: number, y: number, tam: number, peso = 600, alinear: CanvasTextAlign = 'left') => {
+    g.font = `${peso} ${Math.round(p(tam))}px "Segoe UI", Arial, sans-serif`;
+    g.textAlign = alinear;
+    g.fillText(t, p(x), p(y));
+  };
+  texto('CX650', 0.35, 0.45, 0.34, 800);
+  texto('650W ATX POWER SUPPLY', 0.35, 0.85, 0.16, 600);
+  texto('MODEL: RPS0128', 6.0, 0.45, 0.15, 600);
+  texto('AC INPUT: 100-240V~  10-5A  50-60Hz', 0.35, 1.3, 0.15, 600);
+  // Tabla de salidas
+  const x0 = 0.35;
+  const x1 = 9.25;
+  const filas = [1.65, 2.15, 2.65, 3.15];
+  g.lineWidth = p(0.015);
+  for (const yf of [...filas, 3.65]) {
+    g.beginPath();
+    g.moveTo(p(x0), p(yf));
+    g.lineTo(p(x1), p(yf));
+    g.stroke();
+  }
+  const columnas = [x0, 2.6, 3.9, 5.2, 6.5, 7.8, x1];
+  for (const xc of columnas) {
+    g.beginPath();
+    g.moveTo(p(xc), p(filas[0]!));
+    g.lineTo(p(xc), p(3.65));
+    g.stroke();
+  }
+  const centro = (i: number) => (columnas[i]! + columnas[i + 1]!) / 2;
+  const celdas = [
+    ['DC OUTPUT', '+3.3V', '+5V', '+12V', '-12V', '+5VSB'],
+    ['MAX LOAD', '20A', '20A', '52A', '0.3A', '3A'],
+    ['MAX COMBINED', '110W', '', '624W', '3.6W', '15W'],
+    ['TOTAL POWER', '650W', '', '', '', ''],
+  ];
+  celdas.forEach((fila, i) => fila.forEach((t, j) => {
+    if (!t) return;
+    texto(t, j === 0 ? x0 + 0.12 : centro(j), filas[i]! + 0.25, 0.14, 600, j === 0 ? 'left' : 'center');
+  }));
+  texto('CAUTION: HIGH VOLTAGE INSIDE. DO NOT REMOVE THE COVER. NO USER SERVICEABLE PARTS.', 0.35, 4.05, 0.105, 500);
+  texto('MADE IN CHINA', 0.35, 5.6, 0.13, 600);
+  // Código de barras (inventado)
+  g.fillStyle = '#e9e9e9';
+  g.fillRect(p(5.6), p(4.45), p(3.6), p(1.35));
+  g.fillStyle = '#121214';
+  let semilla = 77;
+  for (let x = p(5.75); x < p(9.05);) {
+    semilla = (semilla * 16807) % 2147483647;
+    const w = 1 + (semilla % 4);
+    if (semilla % 3 !== 0) g.fillRect(x, p(4.55), w, p(0.95));
+    x += w + 1 + (semilla % 3);
+  }
+  g.font = `500 ${Math.round(p(0.11))}px "Consolas", monospace`;
+  g.textAlign = 'center';
+  g.fillText('2316B7A0451', p(7.4), p(5.65));
+  return textura(c);
+}
+
+/** Cara del ventilador (abajo): color y máscara de la rejilla de anillos con cuatro puentes en diagonal. */
+function texturasAbajo(): { mapa: THREE.CanvasTexture; alfa: THREE.CanvasTexture } {
+  const [c, g, p] = cara(L, W);
+  const [ca, ga] = cara(L, W);
+  g.fillStyle = NEGRO;
+  g.fillRect(0, 0, c.width, c.height);
+  ga.fillStyle = '#fff';
+  ga.fillRect(0, 0, c.width, c.height);
+  const cx = c.width / 2;
+  const cy = c.height / 2;
+  for (const [ctx, color] of [[g, '#050505'], [ga, '#000']] as const) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = p(0.42);
+    for (let k = 0; k < 6; k++) {
+      const r = 1.85 + k * 0.7;
+      const margen = (0.175 + 0.21) / r;
+      for (let q = 0; q < 4; q++) {
+        const a0 = Math.PI / 4 + (q * Math.PI) / 2 + margen;
+        const a1 = Math.PI / 4 + ((q + 1) * Math.PI) / 2 - margen;
+        ctx.beginPath();
+        ctx.arc(cx, cy, p(r), a0, a1);
+        ctx.stroke();
+      }
+    }
+    // Cuatro agujeros chicos en el disco del centro
+    for (let q = 0; q < 4; q++) {
+      ctx.beginPath();
+      ctx.arc(cx + p(0.75 * Math.cos((q * Math.PI) / 2)), cy + p(0.75 * Math.sin((q * Math.PI) / 2)), p(0.12), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return { mapa: textura(c), alfa: textura(ca) };
+}
+
+/** Cara lisa (adelante y arriba), con un borde apenas más claro. */
+function texturaLisa(ancho: number, alto: number): THREE.CanvasTexture {
+  const [c, g, p] = cara(ancho, alto);
+  g.fillStyle = NEGRO;
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = 'rgba(255,255,255,0.05)';
+  g.lineWidth = p(0.05);
+  g.strokeRect(p(0.15), p(0.15), c.width - p(0.3), c.height - p(0.3));
+  return textura(c);
+}
+
+/** Trenzado de la funda de los cables: tramas en diagonal. */
+function texturaTrenzado(): THREE.CanvasTexture {
+  const [c, g] = lienzo(128, 128);
+  g.fillStyle = '#101011';
+  g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 3;
+  for (let i = -128; i < 256; i += 10) {
+    g.strokeStyle = '#2a2a2d';
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i + 128, 128);
+    g.stroke();
+    g.strokeStyle = '#222225';
+    g.beginPath();
+    g.moveTo(i + 128, 0);
+    g.lineTo(i, 128);
+    g.stroke();
+  }
+  const t = textura(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 1);
+  return t;
+}
+
+// --- Piezas ---------------------------------------------------------------------------------------------------------
+
+function malla(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[]): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
-  m.castShadow = sombra;
-  m.receiveShadow = sombra;
+  m.castShadow = true;
+  m.receiveShadow = true;
   return m;
 }
 
-/** Rectángulo con esquinas redondeadas (en el plano), para contornos y huecos. */
-function rectRedondeado(s: THREE.Shape | THREE.Path, x0: number, y0: number, x1: number, y1: number, r: number): void {
-  s.moveTo(x0 + r, y0);
-  s.lineTo(x1 - r, y0);
-  s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0, false);
-  s.lineTo(x1, y1 - r);
-  s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2, false);
-  s.lineTo(x0 + r, y1);
-  s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(x0, y0 + r);
-  s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5, false);
-}
-
-/** Etiqueta del costado: fondo negro con franjas, modelo grande y datos en letra chica (texto del documento). */
-function texturaEtiqueta(nombre: string, cx650: boolean): THREE.CanvasTexture {
-  return texturaDibujada(`etiqueta-fuente-${nombre}`, 1024, 704, (g, w, h) => {
-    g.fillStyle = '#0d0e10';
-    g.fillRect(0, 0, w, h);
-    // Franjas diagonales grises de fondo
-    g.save();
-    g.globalAlpha = 0.18;
-    g.fillStyle = '#7d838b';
-    for (let x = -h; x < w; x += 46) {
-      g.beginPath();
-      g.moveTo(x, h);
-      g.lineTo(x + 18, h);
-      g.lineTo(x + 18 + h * 0.6, 0);
-      g.lineTo(x + h * 0.6, 0);
-      g.closePath();
-      g.fill();
-    }
-    g.restore();
-    // Recuadro claro abajo con los datos
-    g.fillStyle = '#e8e9eb';
-    g.fillRect(0, h * 0.72, w, h * 0.28);
-    g.fillStyle = '#f2f3f4';
-    g.textBaseline = 'alphabetic';
-    const [marca, ...resto] = nombre.split(' ');
-    if (cx650) {
-      g.font = '700 54px "Segoe UI", Arial, sans-serif';
-      g.fillText((marca ?? '').toUpperCase(), 60, 130);
-      g.font = '800 210px "Segoe UI", "Arial Black", Arial, sans-serif';
-      g.fillText(resto.join(' '), 52, 370);
-      g.font = '600 44px "Segoe UI", Arial, sans-serif';
-      g.fillStyle = '#c9a15a';
-      g.fillText('80 PLUS BRONZE', 60, 450);
-    } else {
-      g.font = '800 120px "Segoe UI", "Arial Black", Arial, sans-serif';
-      g.fillText('450 W', 60, 300);
-      g.font = '600 46px "Segoe UI", Arial, sans-serif';
-      g.fillText(nombre, 60, 400);
-    }
-    g.fillStyle = '#2a2c30';
-    g.font = '500 30px "Segoe UI", Arial, sans-serif';
-    g.fillText(cx650 ? '650 W · ATX · AC 100-240 V ~ 50/60 Hz' : 'AC 100-240 V ~ 50/60 Hz', 60, h * 0.72 + 60);
-    g.fillText('S/N 0000-0000-0000', 60, h * 0.72 + 110);
-    // Cuadritos de certificación sin logos (solo los marcos)
-    g.strokeStyle = '#2a2c30';
-    g.lineWidth = 4;
-    for (let i = 0; i < 5; i++) g.strokeRect(w - 420 + i * 76, h * 0.72 + 50, 60, 60);
-    // Código de barras
-    g.fillStyle = '#1b1c1f';
-    let x = w - 420;
-    for (let i = 0; x < w - 60; i++) {
-      const ancho = 2 + ((i * 7) % 5);
-      g.fillRect(x, h * 0.72 + 128, ancho, 44);
-      x += ancho + 3 + ((i * 3) % 4);
-    }
-  });
-}
-
-/** Etiqueta chica de la cara trasera con las marcas de voltaje junto al enchufe. */
-function texturaTrasera(): THREE.CanvasTexture {
-  return texturaDibujada('fuente-trasera', 256, 128, (g, w, h) => {
-    g.fillStyle = '#121315';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#c9ccd0';
-    g.font = '700 34px "Segoe UI", Arial, sans-serif';
-    g.fillText('I  /  O', 18, 50);
-    g.font = '500 20px "Segoe UI", Arial, sans-serif';
-    g.fillText('100-240V~ 10A', 18, 100);
-  });
-}
-
-/** Fuente ATX (la CX650 del armado o la genérica de prueba) con el ventilador hacia abajo. */
-export function crearCx650(m: Materiales, nombre: string, largo: number): THREE.Group {
+/**
+ * Interruptor de balancín con su marco. Puesta con el ventilador abajo, el "I" queda arriba (la foto lo tiene abajo);
+ * el balancín está hundido del lado del "I": encendido.
+ */
+function interruptor(): THREE.Group {
   const g = new THREE.Group();
-  const cx650 = /CX650/i.test(nombre);
-  const { normal, rugosidad } = mapasGrano(1.4);
-  const pintura = new THREE.MeshStandardMaterial({ color: 0x151618, metalness: 0.35, roughness: 0.6, normalMap: normal, roughnessMap: rugosidad });
-  pintura.normalScale.set(0.45, 0.45);
-  const interior = new THREE.MeshStandardMaterial({ color: 0x060607, roughness: 0.9 });
+  const s = ATRAS.interruptor;
+  const alto = yAtras(s.d1) - yAtras(s.d0);
+  const ancho = (s.u1 - s.u0) / 10;
+  const marco = malla(new RoundedBoxGeometry(0.22, alto, ancho, 2, 0.04), new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.5 }));
+  marco.position.x = -0.11;
+  g.add(marco);
+  const balancin = malla(new RoundedBoxGeometry(0.2, 1.59, 1.03, 2, 0.05), new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.3 }));
+  balancin.position.x = -0.26;
+  balancin.rotation.z = -0.12;
+  g.add(balancin);
+  // Las marcas van pegadas a la cara del balancín (giran con él)
+  const blanco = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 });
+  const raya = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.34), blanco);
+  raya.rotation.y = -Math.PI / 2;
+  raya.position.set(-0.102, 0.4, 0);
+  const anillo = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.21, 24), blanco);
+  anillo.rotation.y = -Math.PI / 2;
+  anillo.position.set(-0.102, -0.4, 0);
+  balancin.add(raya, anillo);
+  g.position.set(0, (yAtras(s.d0) + yAtras(s.d1)) / 2, (zAtras(s.u0) + zAtras(s.u1)) / 2);
+  return g;
+}
 
-  // Carcasa en U (arriba y los dos costados) con cantos redondeados: una forma extruida a lo largo de x
-  const u = new THREE.Shape();
-  const a = ANCHO / 2;
-  u.moveTo(-a, 0.2);
-  u.lineTo(-a, ALTO - R_CANTO);
-  u.absarc(-a + R_CANTO, ALTO - R_CANTO, R_CANTO, Math.PI, Math.PI / 2, true);
-  u.lineTo(a - R_CANTO, ALTO);
-  u.absarc(a - R_CANTO, ALTO - R_CANTO, R_CANTO, Math.PI / 2, 0, true);
-  u.lineTo(a, 0.2);
-  u.lineTo(a - CHAPA, 0.2);
-  u.lineTo(a - CHAPA, ALTO - R_CANTO);
-  u.absarc(a - R_CANTO, ALTO - R_CANTO, R_CANTO - CHAPA, 0, Math.PI / 2, false);
-  u.lineTo(-a + R_CANTO, ALTO - CHAPA);
-  u.absarc(-a + R_CANTO, ALTO - R_CANTO, R_CANTO - CHAPA, Math.PI / 2, Math.PI, false);
-  u.lineTo(-a + CHAPA, 0.2);
-  u.closePath();
-  const cuerpo = new THREE.ExtrudeGeometry(u, { depth: largo - 0.1, bevelEnabled: false, curveSegments: 8 });
-  cuerpo.rotateY(Math.PI / 2); // z de la forma → x; x de la forma → −z
-  const cuerpoM = malla(cuerpo, pintura);
-  cuerpoM.position.x = 0.05;
-  g.add(cuerpoM);
-
-  // Base con la abertura del ventilador (chapa plana, abajo), con la pestaña doblada a los lados
-  const base = new THREE.Shape();
-  rectRedondeado(base, 0.05, -a, largo - 0.05, a, 0.18);
+/** Entrada C14: marco, la caja del conector hacia adentro y las tres patas (tierra abajo, puesta con el ventilador abajo). */
+function entradaC14(m: Materiales): THREE.Group {
+  const g = new THREE.Group();
+  const e = ATRAS.entrada;
+  const alto = yAtras(e.d1) - yAtras(e.d0);
+  const ancho = (e.u1 - e.u0) / 10;
+  const [hu, hd] = [e.hueco[0] / 10, e.hueco[1] / 10];
+  // Marco: rectángulo redondeado con el hueco C14 (chaflanes del lado de las patas de línea, arriba)
+  const forma = new THREE.Shape();
+  forma.moveTo(-ancho / 2, -alto / 2);
+  forma.lineTo(ancho / 2, -alto / 2);
+  forma.lineTo(ancho / 2, alto / 2);
+  forma.lineTo(-ancho / 2, alto / 2);
+  forma.closePath();
   const hueco = new THREE.Path();
-  const xv = largo / 2;
-  const rVent = Math.min(R_VENT, largo / 2 - 0.4);
-  hueco.absarc(xv, 0, rVent, 0, Math.PI * 2, true);
-  base.holes.push(hueco);
-  const baseGeo = new THREE.ExtrudeGeometry(base, { depth: 0.2, bevelEnabled: false, curveSegments: 64 });
-  baseGeo.rotateX(Math.PI / 2); // plano xy de la forma → xz; la extrusión baja
-  baseGeo.translate(0, 0.2, 0);
-  g.add(malla(baseGeo, pintura));
+  const ch = 0.35;
+  hueco.moveTo(-hu / 2, -hd / 2);
+  hueco.lineTo(-hu / 2, hd / 2 - ch);
+  hueco.lineTo(-hu / 2 + ch, hd / 2);
+  hueco.lineTo(hu / 2 - ch, hd / 2);
+  hueco.lineTo(hu / 2, hd / 2 - ch);
+  hueco.lineTo(hu / 2, -hd / 2);
+  hueco.closePath();
+  forma.holes.push(hueco);
+  const geo = new THREE.ExtrudeGeometry(forma, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 });
+  // Forma en (z, y); la extrusión sale hacia −x
+  geo.rotateY(-Math.PI / 2);
+  const marco = malla(geo, new THREE.MeshStandardMaterial({ color: 0x141415, roughness: 0.55 }));
+  marco.position.x = -0.02;
+  g.add(marco);
+  // Caja del conector: se ve por dentro (las caras de atrás), como una cavidad
+  const caja = new THREE.Mesh(new THREE.BoxGeometry(1.0, hd, hu), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.7, side: THREE.BackSide }));
+  caja.position.x = 0.5;
+  g.add(caja);
+  // Patas: dos de línea (planas, arriba) y la de tierra (abajo, al centro)
+  const pata = new THREE.BoxGeometry(0.6, 0.55, 0.12);
+  for (const z of [-0.75, 0.75]) {
+    const p = malla(pata, m.metal);
+    p.position.set(0.7, 0.2, z);
+    g.add(p);
+  }
+  const tierra = malla(new THREE.BoxGeometry(0.6, 0.12, 0.5), m.metal);
+  tierra.position.set(0.7, -0.38, 0);
+  g.add(tierra);
+  g.position.set(0, FUENTE.enchufe.y, FUENTE.enchufe.z);
+  return g;
+}
 
-  // Ventilador de 120 mm detrás de la rejilla, soplando hacia adentro (hacia +y, aire tomado desde abajo)
-  const vent = crearVentilador120({ lado: Math.min(12, largo - 0.6) });
-  vent.rotation.z = -Math.PI / 2; // −x (salida) → +y
-  vent.position.set(xv, 1.55, 0);
-  g.add(vent);
-  // Interior oscuro: tapa sobre el ventilador para que no se vea "vacío" a través de la rejilla
-  g.add(malla(new THREE.BoxGeometry(largo - 0.4, 0.1, ANCHO - 0.4), interior).translateX(largo / 2).translateY(3.0));
+/** Ventilador de 120 mm (eje y): siete aspas negras, el cubo y el aro. */
+function ventilador(): THREE.Group {
+  const g = new THREE.Group();
+  const negro = new THREE.MeshStandardMaterial({ color: 0x151516, roughness: 0.55, side: THREE.DoubleSide });
+  const perfil = geometriaAspa({ r0: 1.9, r1: 5.55, axial: 0.9, grosor: 0.05, cuerda: [1.3, 1.7], barrido: 0.6, comba: 0.12, sentido: 1 });
+  g.add(aspasEnCirculo(perfil, negro, 7));
+  g.add(malla(new THREE.CylinderGeometry(1.95, 1.95, 1.0, 40), negro));
+  g.add(malla(new THREE.CylinderGeometry(5.8, 5.8, 1.1, 64, 1, true), negro));
+  return g;
+}
 
-  // Rejilla de alambre: aros concéntricos y cuatro rayos, en la cara de abajo
-  const alambre = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, metalness: 0.6, roughness: 0.4 });
-  const rejilla = new THREE.Group();
-  for (let r = 0.9; r < rVent; r += 0.62) {
-    const aro = malla(new THREE.TorusGeometry(r, 0.045, 6, Math.max(32, Math.round(r * 18))), alambre);
-    aro.rotation.x = Math.PI / 2;
-    rejilla.add(aro);
-  }
-  for (let i = 0; i < 4; i++) {
-    const rayo = malla(new THREE.CylinderGeometry(0.05, 0.05, rVent * 2, 6), alambre);
-    rayo.rotation.z = Math.PI / 2;
-    rayo.rotation.y = Math.PI / 4 + (i * Math.PI) / 4;
-    rejilla.add(rayo);
-  }
-  const centro = malla(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 32), alambre);
-  rejilla.add(centro);
-  rejilla.position.set(xv, 0.02, 0);
-  g.add(rejilla);
-
-  // Cara trasera (x = 0): chapa en panal sobre el interior oscuro, con el enchufe y el interruptor en un marco liso
-  const trasera = new THREE.Group();
-  const panal = new THREE.Mesh(new THREE.PlaneGeometry(ANCHO - 0.5, ALTO - 0.5), new THREE.MeshStandardMaterial({
-    color: 0x17181a, metalness: 0.5, roughness: 0.45, alphaMap: perforadoEn('hexagonal', ANCHO - 0.5, ALTO - 0.5, 0.42, 8, 0.7), transparent: true, side: THREE.DoubleSide,
-  }));
-  panal.rotation.y = -Math.PI / 2;
-  panal.position.set(0.04, ALTO / 2, 0);
-  trasera.add(panal);
-  const fondoTrasero = malla(new THREE.PlaneGeometry(ANCHO - 0.5, ALTO - 0.5), interior, false);
-  fondoTrasero.rotation.y = -Math.PI / 2;
-  fondoTrasero.position.set(0.2, ALTO / 2, 0);
-  trasera.add(fondoTrasero);
-  // Marco liso alrededor del enchufe y el interruptor
-  const yIec = ALTO - 3.1;
-  const marco = malla(new THREE.BoxGeometry(0.12, 3.4, 5.6), new THREE.MeshStandardMaterial({ color: 0x151618, metalness: 0.35, roughness: 0.6 }));
-  marco.position.set(0, yIec, -2.4);
-  trasera.add(marco);
-  // Enchufe IEC C14: borde de plástico, hueco con el chaflán de arriba y tres pines
-  const plast = new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.55 });
-  const iec = new THREE.Shape();
-  rectRedondeado(iec, -1.25, -1.0, 1.25, 1.0, 0.18);
-  const bocaIec = new THREE.Path();
-  bocaIec.moveTo(-1.0, -0.75);
-  bocaIec.lineTo(1.0, -0.75);
-  bocaIec.lineTo(1.0, 0.45);
-  bocaIec.lineTo(0.7, 0.75);
-  bocaIec.lineTo(-0.7, 0.75);
-  bocaIec.lineTo(-1.0, 0.45);
-  bocaIec.closePath();
-  iec.holes.push(bocaIec);
-  const iecGeo = new THREE.ExtrudeGeometry(iec, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 });
-  iecGeo.rotateY(-Math.PI / 2);
-  const iecM = malla(iecGeo, plast);
-  iecM.position.set(-0.08, yIec, -3.5);
-  trasera.add(iecM);
-  const fondoIec = malla(new THREE.BoxGeometry(0.1, 1.6, 2.1), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.8 }));
-  fondoIec.position.set(0.5, yIec, -3.5);
-  trasera.add(fondoIec);
-  const pin = new THREE.BoxGeometry(0.9, 0.42, 0.14);
-  for (const [dy, dz] of [[-0.15, -0.6], [-0.15, 0.6], [0.4, 0]] as const) {
-    const p = malla(pin, m.metal);
-    p.position.set(0.05, yIec + dy, -3.5 + dz);
-    trasera.add(p);
-  }
-  // Interruptor de balancín (I / O)
-  const caja = malla(new THREE.BoxGeometry(0.3, 1.5, 0.95), plast);
-  caja.position.set(-0.05, yIec + 0.2, -0.8);
-  trasera.add(caja);
-  const tecla = malla(new THREE.BoxGeometry(0.22, 1.2, 0.72), new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.4 }));
-  tecla.position.set(-0.2, yIec + 0.2, -0.8);
-  tecla.rotation.z = 0.12;
-  trasera.add(tecla);
-  const rotuloTrasero = malla(new THREE.PlaneGeometry(1.9, 0.95), new THREE.MeshStandardMaterial({ map: texturaTrasera(), roughness: 0.6 }), false);
-  rotuloTrasero.rotation.y = -Math.PI / 2;
-  rotuloTrasero.position.set(-0.07, yIec - 1.15, -2.0);
-  trasera.add(rotuloTrasero);
-  // Tapa trasera (chapa con el hueco del panal ya puesto): marco perimetral
-  for (const [h, w, y, z] of [[0.25, ANCHO, 0.12, 0], [0.25, ANCHO, ALTO - 0.12, 0], [ALTO, 0.25, ALTO / 2, -a + 0.12], [ALTO, 0.25, ALTO / 2, a - 0.12]] as const) {
-    const b = malla(new THREE.BoxGeometry(0.1, h, w), pintura);
-    b.position.set(0.05, y, z);
-    trasera.add(b);
-  }
-  g.add(trasera);
-
-  // Frente (x = largo): chapa con ranuras de ventilación y el pasacables de goma por donde salen los cables
-  const frente = new THREE.Shape();
-  rectRedondeado(frente, -a + 0.05, 0.2, a - 0.05, ALTO - 0.05, 0.2);
-  const yCables = ALTO - 2.2;
-  const boca = new THREE.Path();
-  boca.absarc(1.5, yCables, 1.15, 0, Math.PI * 2, true);
-  frente.holes.push(boca);
-  for (let i = 0; i < 7; i++) {
-    const ranura = new THREE.Path();
-    rectRedondeado(ranura, -a + 1.2 + i * 1.05, 1.0, -a + 1.6 + i * 1.05, 4.6, 0.18);
-    frente.holes.push(ranura);
-  }
-  const frenteGeo = new THREE.ExtrudeGeometry(frente, { depth: 0.1, bevelEnabled: false, curveSegments: 24 });
-  frenteGeo.rotateY(Math.PI / 2);
-  const frenteM = malla(frenteGeo, pintura);
-  frenteM.position.x = largo - 0.1;
-  // La forma va en (−z de la forma = x de la shape); se refleja para que el pasacables quede en +z
-  frenteM.scale.z = -1;
-  g.add(frenteM);
-  const fondoFrente = malla(new THREE.PlaneGeometry(ANCHO - 0.6, ALTO - 0.6), interior, false);
-  fondoFrente.rotation.y = Math.PI / 2;
-  fondoFrente.position.set(largo - 0.6, ALTO / 2, 0);
-  g.add(fondoFrente);
-  const goma = malla(new THREE.TorusGeometry(1.12, 0.2, 10, 32), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85 }));
-  goma.rotation.y = Math.PI / 2;
-  goma.position.set(largo + 0.02, yCables, 1.5);
-  g.add(goma);
-  // Mazo de cables con funda trenzada que asoma por el pasacables (el resto lo dibuja mundo.ts)
-  const mazo = new THREE.MeshStandardMaterial({ color: 0x0f1012, roughness: 0.75 });
-  for (const [dy, dz, r] of [[0.35, -0.35, 0.36], [-0.35, -0.3, 0.33], [0.1, 0.42, 0.3], [-0.45, 0.4, 0.26]] as const) {
-    const c = malla(new THREE.CylinderGeometry(r, r, 0.9, 12), mazo);
+/** Lo que se ve por los agujeros: el circuito arriba (lado opuesto al ventilador) y algunas piezas grandes atrás. */
+function interior(): THREE.Group {
+  const g = new THREE.Group();
+  // El fondo recibe la sombra de la caja: por los agujeros se ve oscuro, como en la foto
+  const fondo = new THREE.Mesh(new THREE.BoxGeometry(L - 0.06, H - 0.06, W - 0.06), new THREE.MeshStandardMaterial({ color: 0x070708, roughness: 0.9, side: THREE.BackSide }));
+  fondo.receiveShadow = true;
+  fondo.position.set(L / 2, H / 2, 0);
+  g.add(fondo);
+  const placa = malla(new THREE.BoxGeometry(L - 0.5, 0.15, W - 0.5), new THREE.MeshStandardMaterial({ color: 0x3a3426, roughness: 0.7 }));
+  placa.position.set(L / 2, H - 0.6, 0);
+  g.add(placa);
+  // Transformador amarillo, bobina de cobre, condensadores azules y aletas de aluminio, colgando del circuito
+  const transformador = malla(new THREE.BoxGeometry(1.6, 1.9, 1.4), new THREE.MeshStandardMaterial({ color: 0xd9b62a, roughness: 0.6 }));
+  transformador.position.set(2.4, 5.0, zAtras(46.5));
+  const cobre = new THREE.MeshStandardMaterial({ color: 0xb8682f, metalness: 0.8, roughness: 0.35 });
+  const bobina = malla(new THREE.TorusGeometry(0.85, 0.28, 12, 28), cobre);
+  bobina.position.set(1.8, 5.8, zAtras(33));
+  const azul = new THREE.MeshStandardMaterial({ color: 0x1f7fc0, roughness: 0.5 });
+  const condensadores = [5.8, 4.8].map((z) => {
+    const c = malla(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 24), azul);
     c.rotation.z = Math.PI / 2;
-    c.position.set(largo + 0.3, yCables + dy, 1.5 + dz);
-    g.add(c);
-  }
+    c.position.set(1.2, 7.3, z);
+    return c;
+  });
+  // Aletas del disipador, más adentro y en penumbra
+  const aluminio = new THREE.MeshStandardMaterial({ color: 0x45484d, metalness: 0.7, roughness: 0.55 });
+  const aletas = [0, 1, 2, 3, 4, 5].map((i) => {
+    const a = malla(new THREE.BoxGeometry(2.6, 3.0, 0.08), aluminio);
+    a.position.set(3.6, 5.7, zAtras(60) - i * 0.42);
+    return a;
+  });
+  g.add(transformador, bobina, ...condensadores, ...aletas);
+  // Adentro llega poca luz: menos reflejo del ambiente que afuera
+  g.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (mat && 'envMapIntensity' in mat) mat.envMapIntensity = 0.35;
+  });
+  return g;
+}
 
-  // Etiqueta del costado (+z, hacia el vidrio), un poco por fuera de la chapa
-  const etiqueta = malla(new THREE.PlaneGeometry(largo - 1.2, (largo - 1.2) * (704 / 1024)), new THREE.MeshStandardMaterial({ map: texturaEtiqueta(nombre, cx650), roughness: 0.45, metalness: 0.1 }), false);
-  etiqueta.position.set(largo / 2, ALTO / 2, a + 0.006);
-  g.add(etiqueta);
-  // En el otro costado, solo el nombre chico
-  const otro = malla(new THREE.PlaneGeometry(4.5, 4.5 * (704 / 1024)), new THREE.MeshStandardMaterial({ map: texturaEtiqueta(nombre, cx650), roughness: 0.45 }), false);
-  otro.rotation.y = Math.PI;
-  otro.position.set(largo / 2, ALTO / 2, -a - 0.006);
-  g.add(otro);
+/** Fuente Corsair CX650 (ver la nota del principio). */
+export function crearCx650(m: Materiales): THREE.Group {
+  const g = new THREE.Group();
+  const atras = texturasAtras();
+  const abajo = texturasAbajo();
+  const costado = texturaCostado();
+  // Corte bajo en la máscara: de cerca los agujeros se ven; de lejos (el promedio de la máscara baja de 0,5) la chapa no
+  // desaparece, y se ve el color del panal oscuro en vez de una ventana abierta
+  const chapa = (map: THREE.Texture, alphaMap?: THREE.Texture) => new THREE.MeshStandardMaterial({
+    map, alphaMap: alphaMap ?? null, alphaTest: alphaMap ? 0.22 : 0, roughness: 0.62, metalness: 0.28,
+  });
+  // Caras de la caja en el orden de BoxGeometry: +x (adelante), −x (atrás), +y (arriba), −y (ventilador), +z, −z
+  const caja = malla(new RoundedBoxGeometry(L, H, W, 3, R), [
+    chapa(texturaLisa(W, H)),
+    chapa(atras.mapa, atras.alfa),
+    chapa(texturaLisa(L, W)),
+    chapa(abajo.mapa, abajo.alfa),
+    chapa(costado),
+    chapa(costado),
+  ]);
+  caja.position.set(L / 2, H / 2, 0);
+  g.add(caja);
+  g.add(interior());
 
-  // Cuatro tornillos atrás (los que la fijan al chasis), de cabeza negra
-  const tornillo = new THREE.CylinderGeometry(0.26, 0.26, 0.15, 14);
-  tornillo.rotateZ(Math.PI / 2);
-  for (const [y, z] of [[0.75, -a + 0.8], [0.75, a - 0.8], [ALTO - 0.75, a - 0.8], [ALTO - 0.75, -a + 4.8]] as const) {
-    const t = malla(tornillo, m.metalOscuro);
-    t.position.set(-0.05, y, z);
+  // Calcomanías brillantes de los costados: +z derecha (hacia el vidrio); −z, la misma girada media vuelta
+  const calco = new THREE.MeshStandardMaterial({ map: texturaCalcomania(), roughness: 0.22, metalness: 0.1 });
+  const geoCalco = new THREE.PlaneGeometry(L - 0.3, 4.3);
+  const delante = new THREE.Mesh(geoCalco, calco);
+  delante.position.set(L / 2, 4.25, W / 2 + 0.004);
+  const detras = new THREE.Mesh(geoCalco, calco);
+  detras.rotation.set(0, Math.PI, Math.PI);
+  detras.position.set(L / 2, 4.25, -W / 2 - 0.004);
+  g.add(delante, detras);
+
+  // Etiqueta de datos arriba, legible desde el vidrio
+  const datos = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 6.2), new THREE.MeshStandardMaterial({ map: texturaEtiquetaDatos(), roughness: 0.45 }));
+  datos.rotation.x = -Math.PI / 2;
+  datos.position.set(L / 2, H + 0.004, 0.2);
+  g.add(datos);
+
+  // Ventilador (detrás de la rejilla de abajo) y sus cuatro tornillos
+  const vent = ventilador();
+  vent.position.set(L / 2, 0.75, 0);
+  g.add(vent);
+  const tornillo = new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16);
+  const pavonado = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, metalness: 0.7, roughness: 0.4 });
+  for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+    const t = malla(tornillo, pavonado);
+    t.position.set(L / 2 + dx * 5.25, -0.02, dz * 5.25);
     g.add(t);
   }
+
+  // Atrás: interruptor y entrada C14
+  g.add(interruptor(), entradaC14(m));
+
+  // Adelante: pasacables de goma y el haz de cables con funda trenzada (fuente no modular)
+  const goma = malla(new THREE.TorusGeometry(1.0, 0.18, 12, 32), new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.85 }));
+  goma.rotation.y = Math.PI / 2;
+  goma.position.set(L + 0.05, FUENTE.salida.y, FUENTE.salida.z);
+  const puntas = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.8 });
+  const haz = malla(new THREE.CylinderGeometry(0.88, 0.88, 0.7, 32), [new THREE.MeshStandardMaterial({ map: texturaTrenzado(), roughness: 0.8 }), puntas, puntas]);
+  haz.rotation.z = -Math.PI / 2;
+  haz.position.set(L + 0.3, FUENTE.salida.y, FUENTE.salida.z);
+  g.add(goma, haz);
   return g;
 }

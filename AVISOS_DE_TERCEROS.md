@@ -60,3 +60,12 @@ dentro del simulador.
   (<https://www.techpowerup.com/review/kingston-nv3/2.html>) para dónde van los chips, los puntos de prueba y la
   etiqueta. La etiqueta del simulador lleva solo texto: sin el logo de la marca ni los sellos de certificación, y con
   números de parte y de serie inventados.
+- Corsair CX650: medidas del fabricante (150 × 86 × 125 mm) y las fotos de producto de Corsair
+  (<https://www.corsair.com/ww/en/p/psu/cp-9020278-na/cx-series-cx650-650-watt-80-plus-bronze-atx-power-supply-cp-9020278-na>)
+  para el panel de atrás, la rejilla del ventilador, los rebordes de la carcasa y la calcomanía. La fuente del simulador
+  no lleva el logo de la marca ni los sellos de certificación; la etiqueta de datos lleva solo los valores de salida y un
+  código inventado.
+- Corsair FRAME 4000D RS: medidas del fabricante (487 × 239 × 486 mm) y las fotos de la reseña de TechPowerUp
+  (<https://www.techpowerup.com/review/corsair-frame-4000d/>) para el marco frontal, el patrón de agujeros en Y, la
+  barra de puertos, el panel trasero, la bandeja y los ventiladores RS120. Las fotos se usaron solo para medir; el
+  chasis del simulador no lleva el logo de la marca y el patrón de agujeros está dibujado en código.
