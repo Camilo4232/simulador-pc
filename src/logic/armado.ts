@@ -585,3 +585,17 @@ export function siguienteAccionAutomatica(e: ArmadoEstado): Accion | null {
   if (e.paso < PASOS.length) return { tipo: 'siguiente' };
   return null;
 }
+
+/**
+ * El equipo completamente armado (sección "PC armado"): el modo guiado hecho de principio a fin con las acciones
+ * correctas, apagado y sin mensajes.
+ */
+export function estadoArmadoCompleto(): ArmadoEstado {
+  let e = estadoInicial('guiado');
+  for (let i = 0; i < 1000; i++) {
+    const a = siguienteAccionAutomatica(e);
+    if (!a) break;
+    e = reducir(e, a);
+  }
+  return { ...e, flags: { ...e.flags, encendido: false }, seleccion: null, mensaje: null, inicios: undefined };
+}

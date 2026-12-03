@@ -74,6 +74,20 @@ Atajos útiles en la sustentación:
 - **Corregir sin reiniciar**: mientras dura su paso, los módulos de memoria, el SSD (hasta fijarlo), la GPU (hasta
   atornillarla) y el cable del monitor se pueden arrastrar otra vez a otro lugar.
 
+## PC armado
+
+La pestaña **PC armado** muestra en 3D el puesto de trabajo completo, tal como queda al terminar los 15 pasos: la
+torre con todas sus piezas, el monitor, el teclado y el mouse, la tableta y la UPS. Sirve para responder "¿dónde va
+esta pieza?" sin rehacer el armado:
+
+- Elige una pieza en la lista de la izquierda o haz **clic sobre ella en el 3D**. Queda resaltada con una caja ámbar
+  (se ve aunque esté tapada), con su nombre encima, y la cámara se acerca a ella.
+- El panel de la derecha dice **dónde está**, en qué paso del armado se instala y su ficha (precio y justificación).
+- Si la pieza queda tapada, lo que la tapa se oculta mientras está señalada: el disipador al ver el procesador, y los
+  disipadores de la M.2 y del procesador al ver el SSD.
+- **← →** recorren las piezas una por una (sirve con el presentador inalámbrico) y **Esc** vuelve a la vista general.
+- La dirección `index.html#ensamblado` abre directamente esta pestaña.
+
 ## Vista 3D
 
 En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre los 15 pasos:

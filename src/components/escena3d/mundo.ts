@@ -34,7 +34,32 @@ export interface Vista3D {
   activas: string[];
   destacadas: string[];
   hayAlgoElegido: boolean;
+  /** Sección "PC armado": el equipo completo, sin zonas; se señalan piezas en lugar de zonas. */
+  explorar?: boolean;
 }
+
+/** Piezas que se pueden señalar en la sección "PC armado" (ids del catálogo). */
+export type PiezaArmada = 'case' | 'board' | 'cpu' | 'cooler' | 'ram' | 'ssd' | 'gpu' | 'psu' | 'monitor' | 'combo' | 'tablet' | 'ups';
+
+/**
+ * Desde dónde se mira cada pieza. Las de la torre van en el sistema de la torre (+z = lado de vidrio, +x = frente) y
+ * se giran con ella; se miran en diagonal por el frente y el vidrio, porque entre el vidrio y el monitor no cabe la cámara; las del escritorio, en el mundo.
+ */
+const VISTA_PIEZA: Record<PiezaArmada, { desde: [number, number, number]; enTorre: boolean; minimo: number }> = {
+  case: { desde: [1, 0.38, 0.9], enTorre: true, minimo: 100 },
+  board: { desde: [0.75, 0.3, 0.9], enTorre: true, minimo: 68 },
+  cpu: { desde: [0.8, 0.4, 0.8], enTorre: true, minimo: 40 },
+  cooler: { desde: [0.85, 0.4, 0.8], enTorre: true, minimo: 46 },
+  ram: { desde: [0.85, 0.35, 0.8], enTorre: true, minimo: 42 },
+  ssd: { desde: [0.8, 0.45, 0.8], enTorre: true, minimo: 48 },
+  gpu: { desde: [0.9, 0.3, 0.8], enTorre: true, minimo: 62 },
+  psu: { desde: [0.95, 0.3, 0.75], enTorre: true, minimo: 56 },
+  monitor: { desde: [0.15, 0.3, 1], enTorre: false, minimo: 90 },
+  combo: { desde: [0.15, 0.95, 0.75], enTorre: false, minimo: 62 },
+  tablet: { desde: [-0.25, 0.95, 0.7], enTorre: false, minimo: 50 },
+  ups: { desde: [0.45, 0.4, 1], enTorre: false, minimo: 58 },
+};
+const AMBAR = new THREE.Color(0xffc23d);
 
 interface Zona3D {
   id: string;
@@ -135,6 +160,13 @@ export class Mundo {
   private transicion: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; inicio: number; dur: number } | null = null;
   private cuadro = 0;
   private abajo: { x: number; y: number } | null = null;
+  // Sección "PC armado"
+  private alPieza: ((id: PiezaArmada | null) => void) | null = null;
+  private readonly marca = new THREE.Group();
+  private readonly marcaCajas: { relleno: THREE.Mesh; borde: THREE.LineSegments }[] = [];
+  private cajaMarca: THREE.Box3 | null = null;
+  private etiquetaPieza: HTMLDivElement | null = null;
+  private ocultas: THREE.Object3D[] = [];
   private readonly observador: ResizeObserver;
 
   constructor(
@@ -168,7 +200,7 @@ export class Mundo {
     this.grupoEscritorio.add(this.escritorio.grupo, this.cablesEscritorio);
     // La torre (chasis + placa) se mueve entera al escritorio
     this.torre.add(this.grupoChasis);
-    this.escena.add(this.tapete, this.grupoMesa, this.torre, this.grupoEscritorio);
+    this.escena.add(this.tapete, this.grupoMesa, this.torre, this.grupoEscritorio, this.marca);
     this.placa = crearPlaca(m);
     this.placaRaiz.add(this.placa.grupo);
     this.torre.add(this.placaRaiz);
@@ -439,11 +471,12 @@ export class Mundo {
     this.actualizarEtiquetas();
 
     // Cámara: enfoque del paso (o de la escena, en el modo libre) cuando cambia
-    const clave = `${e.modo}-${libre ? 0 : e.paso}-${v.escena}`;
+    for (const o of this.ocultas) o.visible = false;
+    const clave = `${e.modo}-${libre ? 0 : e.paso}-${v.escena}-${v.explorar ? 'explorar' : ''}`;
     if (clave !== this.pasoEnfocado) {
       this.pasoEnfocado = clave;
       const porEscena: Record<Escena3DId, string> = { mesa: 'todo', chasis: 'chasis', escritorio: 'escritorio', encendido: 'monitor' };
-      const enfoque = libre ? porEscena[v.escena] : ENFOQUE_DEL_PASO[e.paso] ?? porEscena[v.escena];
+      const enfoque = v.explorar ? 'armado' : libre ? porEscena[v.escena] : ENFOQUE_DEL_PASO[e.paso] ?? porEscena[v.escena];
       this.enfocar(enfoque, !anterior || this.saltar);
     }
     this.saltar = false;
@@ -782,14 +815,160 @@ export class Mundo {
     const movio = Math.hypot(ev.clientX - this.abajo.x, ev.clientY - this.abajo.y) > 6;
     this.abajo = null;
     if (movio) return;
+    if (this.alPieza) {
+      this.alPieza(this.piezaEn(ev.clientX, ev.clientY));
+      return;
+    }
     const zona = this.zonaEn(ev.clientX, ev.clientY);
     if (zona) this.alClic(zona);
   };
 
   private readonly alMover = (ev: PointerEvent) => {
     if (ev.buttons) return;
+    if (this.alPieza) {
+      this.renderer.domElement.style.cursor = this.piezaEn(ev.clientX, ev.clientY) ? 'pointer' : '';
+      return;
+    }
     this.marcarSobre(this.zonaEn(ev.clientX, ev.clientY));
   };
+
+  // --- Sección "PC armado": señalar piezas --------------------------------------------------------------------
+
+  /** Activa el modo de señalar piezas: un clic sobre una pieza (o en el vacío, null) llama a `alPieza`. */
+  explorarPiezas(alPieza: ((id: PiezaArmada | null) => void) | null) {
+    this.alPieza = alPieza;
+  }
+
+  /** Objetos 3D de cada pieza (todos ya puestos en el equipo armado). */
+  private objetosDePieza(id: PiezaArmada): THREE.Object3D[] {
+    const p = this.escritorio.piezas;
+    const lista: Record<PiezaArmada, (THREE.Object3D | undefined)[]> = {
+      case: [this.chasis.grupo], board: [this.placa.grupo], cpu: [this.cpu.cpu], cooler: [this.disipadores.cooler?.grupo],
+      ram: [this.ram['ram-1'], this.ram['ram-2']], ssd: [this.ssd], gpu: [this.gpu], psu: [this.fuentes.psu],
+      monitor: [p.monitor], combo: [p.teclado, p.mouse], tablet: [p.tableta], ups: [p.ups],
+    };
+    return lista[id].filter((o): o is THREE.Object3D => !!o);
+  }
+
+  /** Lo que tapa a la pieza y se quita mientras está señalada (como al desarmar). */
+  private tapasDe(id: PiezaArmada): THREE.Object3D[] {
+    if (id === 'cpu') return this.objetosDePieza('cooler');
+    if (id === 'ssd') return [this.placa.disipadorM2, ...this.objetosDePieza('cooler')];
+    return [];
+  }
+
+  /** Caja (en el mundo) de las mallas visibles de un objeto, sin las zonas invisibles de clic. */
+  private cajaDe(objs: THREE.Object3D[]): THREE.Box3 {
+    const caja = new THREE.Box3();
+    const parcial = new THREE.Box3();
+    for (const o of objs) {
+      o.updateWorldMatrix(true, true);
+      o.traverseVisible((n) => {
+        const mesh = n as THREE.Mesh;
+        if (!mesh.isMesh || n.userData.zona) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (mats.every((mt) => !mt.visible)) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        parcial.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+        caja.union(parcial);
+      });
+    }
+    // Lo que cuelga por debajo de la mesa (el cable de poder de la UPS) no cuenta
+    if (objs.length && objs.every((o) => this.grupoEscritorio.children.includes(o) || o.parent?.parent === this.grupoEscritorio)) {
+      caja.min.y = Math.max(caja.min.y, 0);
+    }
+    return caja;
+  }
+
+  /** Pieza bajo un punto de la pantalla. Las piezas de adentro ganan sobre el chasis (se ven a través del vidrio). */
+  piezaEn(x: number, y: number): PiezaArmada | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    this.rayo.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camara);
+    const dueno = new Map<THREE.Object3D, PiezaArmada>();
+    for (const id of Object.keys(VISTA_PIEZA) as PiezaArmada[]) for (const o of this.objetosDePieza(id)) dueno.set(o, id);
+    const hits = this.rayo.intersectObjects([...dueno.keys()], true).filter((h) => {
+      const mesh = h.object as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      return !h.object.userData.zona && mats.some((mt) => mt?.visible) && h.object.visible && this.visibleEnEscena(h.object);
+    });
+    const piezaDe = (o: THREE.Object3D): PiezaArmada | null => {
+      for (let n: THREE.Object3D | null = o; n; n = n.parent) {
+        const id = dueno.get(n);
+        if (id) return id;
+      }
+      return null;
+    };
+    const ids = hits.map((h) => piezaDe(h.object)).filter((id): id is PiezaArmada => !!id);
+    return ids.find((id) => id !== 'case') ?? ids[0] ?? null;
+  }
+
+  /** Señala una pieza: caja que late a su alrededor (se ve aunque esté tapada), etiqueta y cámara que la enfoca. */
+  marcarPieza(id: PiezaArmada | null, texto = '') {
+    for (const o of this.ocultas) o.visible = true;
+    this.ocultas = id ? this.tapasDe(id) : [];
+    if (this.vista) this.actualizar(this.vista);
+    // Piezas en su lugar final antes de medir
+    for (const an of this.animados.values()) {
+      an.obj.position.copy(an.pos);
+      an.obj.quaternion.setFromEuler(an.rot);
+    }
+    this.escena.updateMatrixWorld(true);
+
+    for (const c of this.marcaCajas) {
+      this.marca.remove(c.relleno, c.borde);
+      c.relleno.geometry.dispose();
+      c.borde.geometry.dispose();
+    }
+    this.marcaCajas.length = 0;
+    this.cajaMarca = null;
+    if (!id) {
+      this.etiquetaPieza?.remove();
+      this.etiquetaPieza = null;
+      this.enfocar('armado');
+      return;
+    }
+    const objs = this.objetosDePieza(id);
+    const relleno = new THREE.MeshBasicMaterial({ color: AMBAR, transparent: true, opacity: 0.14, depthTest: false, depthWrite: false });
+    const borde = new THREE.LineBasicMaterial({ color: AMBAR, transparent: true, opacity: 1, depthTest: false });
+    for (const o of objs) {
+      const caja = this.cajaDe([o]);
+      if (caja.isEmpty()) continue;
+      const tam = caja.getSize(new THREE.Vector3()).addScalar(0.6);
+      const geo = new THREE.BoxGeometry(tam.x, tam.y, tam.z);
+      const r = new THREE.Mesh(geo, relleno);
+      const b = new THREE.LineSegments(new THREE.EdgesGeometry(geo), borde);
+      r.renderOrder = 20;
+      b.renderOrder = 21;
+      caja.getCenter(r.position);
+      b.position.copy(r.position);
+      this.marca.add(r, b);
+      this.marcaCajas.push({ relleno: r, borde: b });
+    }
+    const total = this.cajaDe(objs);
+    if (total.isEmpty()) return;
+    this.cajaMarca = total;
+
+    if (!this.etiquetaPieza) {
+      this.etiquetaPieza = document.createElement('div');
+      this.etiquetaPieza.className = 'etiqueta-3d etiqueta-pieza';
+      this.capaEtiquetas.appendChild(this.etiquetaPieza);
+    }
+    this.etiquetaPieza.textContent = texto || id;
+
+    // Cámara: a una distancia en la que la pieza llena buena parte del cuadro
+    const f = VISTA_PIEZA[id];
+    const dir = new THREE.Vector3(...f.desde).normalize();
+    if (f.enTorre) dir.applyQuaternion(this.torre.getWorldQuaternion(new THREE.Quaternion()));
+    const centro = total.getCenter(new THREE.Vector3());
+    const radio = total.getSize(new THREE.Vector3()).length() / 2;
+    const ajuste = Math.min(1, this.camara.aspect);
+    const distancia = Math.max(f.minimo, (radio / Math.tan(rad(this.camara.fov / 2)) / ajuste) * 1.6);
+    this.transicion = {
+      p0: this.camara.position.clone(), p1: centro.clone().addScaledVector(dir, distancia),
+      t0: this.controles.target.clone(), t1: centro, inicio: performance.now(), dur: 1100,
+    };
+  }
 
   // --- Etiquetas HTML sobre las zonas destacadas ------------------------------------------------------------
 
@@ -815,6 +994,14 @@ export class Mundo {
   private posicionarEtiquetas() {
     const w = this.contenedor.clientWidth;
     const h = this.contenedor.clientHeight;
+    if (this.etiquetaPieza && this.cajaMarca) {
+      const c = this.cajaMarca;
+      const p = new THREE.Vector3((c.min.x + c.max.x) / 2, c.max.y + 0.6, (c.min.z + c.max.z) / 2).project(this.camara);
+      this.etiquetaPieza.style.display = p.z > 1 ? 'none' : '';
+      const x = Math.min(w - 8, Math.max(8, ((p.x + 1) / 2) * w));
+      const y = Math.min(h - 8, Math.max(36, ((1 - p.y) / 2) * h));
+      this.etiquetaPieza.style.transform = `translate(${x}px, ${y}px) translate(-50%, -120%)`;
+    }
     for (const [id, div] of this.etiquetasDiv) {
       const z = this.zonas.get(id);
       if (!z || !this.visibleEnEscena(z.golpe)) {
@@ -881,6 +1068,8 @@ export class Mundo {
 
     const pulso = 0.16 + 0.12 * (0.5 + 0.5 * Math.sin(t * 4));
     for (const z of this.zonas.values()) if (z.relleno.visible) (z.relleno.material as THREE.MeshBasicMaterial).opacity = pulso;
+    const marca = this.marcaCajas[0];
+    if (marca) (marca.relleno.material as THREE.MeshBasicMaterial).opacity = 0.06 + 0.1 * (0.5 + 0.5 * Math.sin(t * 4));
 
     // Encendido: giran los ventiladores y la memoria muestra su luz RGB
     if (this.encendido) {
@@ -909,6 +1098,7 @@ export class Mundo {
     this.observador.disconnect();
     this.controles.dispose();
     for (const div of this.etiquetasDiv.values()) div.remove();
+    this.etiquetaPieza?.remove();
     this.escena.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();

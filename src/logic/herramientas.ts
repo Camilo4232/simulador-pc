@@ -10,7 +10,7 @@ import {
 } from './armado';
 
 /** Pestañas a las que el agente puede ir (las mismas de la barra superior). */
-export const PESTANAS = ['inicio', 'armado', 'componentes', 'compatibilidad', 'consumo', 'presupuesto', 'encendido'] as const;
+export const PESTANAS = ['inicio', 'armado', 'ensamblado', 'componentes', 'compatibilidad', 'consumo', 'presupuesto', 'encendido'] as const;
 export type Pestana = (typeof PESTANAS)[number];
 
 export interface Contexto {
