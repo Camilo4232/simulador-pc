@@ -507,10 +507,13 @@ export function crearCx650(m: Materiales): THREE.Group {
   g.add(caja);
   g.add(interior());
 
-  // Calcomanías brillantes de los costados: +z derecha (hacia el vidrio); −z, la misma girada media vuelta
+  // Calcomanías brillantes de los dos costados. En las fotos de Corsair (ventilador arriba) las dos se leen derechas:
+  // en una la marca queda junto a la salida de cables y en la otra junto al enchufe. Puesta con el ventilador abajo, las
+  // dos quedan de cabeza: +z (hacia el vidrio) con la marca junto a la salida de cables; −z, junto al enchufe.
   const calco = new THREE.MeshStandardMaterial({ map: texturaCalcomania(), roughness: 0.22, metalness: 0.1 });
   const geoCalco = new THREE.PlaneGeometry(L - 0.3, 4.3);
   const delante = new THREE.Mesh(geoCalco, calco);
+  delante.rotation.z = Math.PI;
   delante.position.set(L / 2, 4.25, W / 2 + 0.004);
   const detras = new THREE.Mesh(geoCalco, calco);
   detras.rotation.set(0, Math.PI, Math.PI);

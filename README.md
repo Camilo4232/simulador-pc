@@ -84,6 +84,9 @@ En la pestaña Armado, el botón **2D / 3D** cambia la escena. La vista 3D cubre
 - Funciona igual que el 2D: arrastrar la pieza del inventario a la zona verde, o clic en la pieza y clic en la zona.
   Los botones (palanca, rotar, pasta...) son los mismos.
 - La cámara se mueve sola al lugar de cada paso. Se gira arrastrando y se acerca con la rueda del mouse.
+- Luz de estudio sobre fondo oscuro: una luz principal con sombra suave, un contraluz y un rebote que giran con la
+  cámara (la parte de atrás de la torre o de la UPS no queda a oscuras), y oclusión ambiental (GTAO de three.js) que
+  oscurece rincones y ranuras. Cuesta menos de 1 ms por cuadro.
 - Todo está hecho en código con three.js, sin modelos ni imágenes externas. Las medidas que vienen del documento
   (micro-ATX, 159 mm del Freezer 36, M.2 2280) se respetan; el resto es esquema.
 - Si el computador no tiene WebGL, el simulador vuelve solo al 2D. La dirección `index.html#armado-guiado-2d` abre

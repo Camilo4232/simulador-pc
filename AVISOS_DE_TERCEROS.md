@@ -5,10 +5,13 @@ El simulador usa código de otras personas en estos puntos. Cada uno se auditó 
 ## PC Anatomy
 
 - Origen: <https://github.com/Yoosseph/pc-anatomy> (commit `485a649`, 2026-11-25).
-- Qué se tomó: la idea y la forma de la función `bladeGeometry`, que arma un aspa de ventilador como una superficie
-  barrida con comba, ángulo de ataque y grosor. Está adaptada en `geometriaAspa` de
-  `src/components/escena3d/aspas.ts`, con parámetros para cada ventilador (las aspas de la tarjeta gráfica y las del
-  disipador).
+- Qué se tomó:
+  - La idea y la forma de la función `bladeGeometry`, que arma un aspa de ventilador como una superficie barrida con
+    comba, ángulo de ataque y grosor. Está adaptada en `geometriaAspa` de `src/components/escena3d/aspas.ts`, con
+    parámetros para cada ventilador (las aspas de la tarjeta gráfica y las del disipador).
+  - El esquema de luz de estudio de `lib/stage-runtime.ts`: colores y direcciones de la luz principal, el contraluz, el
+    rebote y el cielo, el entorno de sala y el tono ACES. Está en `src/components/escena3d/iluminacion.ts`, con
+    intensidades propias, la luz principal más alta y las luces girando con la cámara.
 - No se copió nada más: ni modelos, ni texturas, ni imágenes. El repositorio se leyó sin ejecutarlo.
 - Licencia:
 
@@ -35,6 +38,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## three.js
+
+- La oclusión ambiental (`src/components/escena3d/oclusion.ts`) usa `GTAOPass` y `OutputPass` de
+  `three/examples/jsm/postprocessing`, sin cambios. Vienen en el mismo paquete `three` que ya usa el simulador (MIT,
+  <https://github.com/mrdoob/three.js/blob/dev/LICENSE>), así que no se instaló nada nuevo.
 
 ## Fichas de las piezas
 

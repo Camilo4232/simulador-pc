@@ -5,8 +5,8 @@
 //   mira=x,y,z  punto al que mira la cámara, en cm desde el centro de la pieza
 //   fondo=hex   color de fondo (por defecto 24272c)
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { crearFrame4000D } from '../components/escena3d/chasis';
+import { centrarLuces, girarLuces, giroDeCamara, luzDeEstudio } from '../components/escena3d/iluminacion';
 import { crearFreezer36 } from '../components/escena3d/freezer';
 import { CHASIS3D } from '../components/escena3d/medidas';
 import { crearPa278qgv } from '../components/escena3d/monitor';
@@ -201,31 +201,12 @@ const fondo = new THREE.Color(`#${opciones.get('fondo') ?? '24272c'}`);
 const contenedor = document.getElementById('lienzo')!;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setScissorTest(true);
 contenedor.appendChild(renderer.domElement);
 
-// La misma luz que el mundo 3D del simulador (mundo.ts)
+// La misma luz que el mundo 3D del simulador (iluminacion.ts)
 const escena = new THREE.Scene();
-const pmrem = new THREE.PMREMGenerator(renderer);
-escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-escena.environmentIntensity = 0.55;
-pmrem.dispose();
-const sol = new THREE.DirectionalLight(0xfff4e6, 2.4);
-sol.position.set(22, 60, 28);
-sol.castShadow = true;
-sol.shadow.mapSize.set(2048, 2048);
-Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 140 });
-sol.shadow.bias = -0.0004;
-sol.shadow.normalBias = 0.03;
-escena.add(sol, new THREE.HemisphereLight(0xdfe8f2, 0x2a2d31, 0.55));
-const relleno = new THREE.DirectionalLight(0xbcd3ff, 0.5);
-relleno.position.set(-30, 25, -20);
-escena.add(relleno);
+const luces = luzDeEstudio(escena, renderer);
 
 const elegida = PIEZAS[id];
 if (!elegida) throw new Error(`No hay pieza "${id}". Hay: ${Object.keys(PIEZAS).join(', ')}`);
@@ -235,6 +216,7 @@ const centro = caja.getCenter(new THREE.Vector3());
 pieza.position.sub(centro);
 escena.add(pieza);
 const radio = caja.getBoundingSphere(new THREE.Sphere()).radius;
+centrarLuces(luces, new THREE.Vector3(), radio * 1.1);
 const objetivo = new THREE.Vector3(mira[0] ?? 0, mira[1] ?? 0, mira[2] ?? 0);
 
 const vistas = solo === null ? elegida.vistas.slice(0, 4) : [elegida.vistas[solo]!];
@@ -271,6 +253,7 @@ function dibujar() {
     renderer.setClearColor(fondo);
     cam.aspect = cw / ch;
     cam.updateProjectionMatrix();
+    girarLuces(luces, giroDeCamara(cam, objetivo));
     renderer.render(escena, cam);
     const r = rotulos[i]!;
     r.style.left = `${x + 8}px`;

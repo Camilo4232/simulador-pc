@@ -874,7 +874,10 @@ export function crearPlaca(m: Materiales): PlacaModelo {
   // PCB
   const chicos = sembrarChicos();
   const tex = texturaPcb(chicos);
-  const pcb = malla(new RoundedBoxGeometry(PLACA_CM, GROSOR_PCB, PLACA_CM, 2, 0.05), new THREE.MeshStandardMaterial({ map: tex.mapa, roughnessMap: tex.rugosidad, roughness: 1, metalness: 0.1 }));
+  // La máscara no es metal; el reflejo del entorno a medio brillo la volvía gris oscuro vista de lado (en las fotos
+  // es negra), así que refleja menos el entorno
+  const pcb = malla(new RoundedBoxGeometry(PLACA_CM, GROSOR_PCB, PLACA_CM, 2, 0.05),
+    new THREE.MeshStandardMaterial({ map: tex.mapa, roughnessMap: tex.rugosidad, roughness: 1, metalness: 0, envMapIntensity: 0.5 }));
   pcb.position.y = -GROSOR_PCB / 2;
   g.add(pcb);
   for (const c of chicos) l.poner(c.tipo === 0 ? 'chicoA' : 'chicoB', qx(c.a), 0, qz(c.b), c.giro ? Math.PI / 2 : 0);

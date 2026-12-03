@@ -3,15 +3,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { componente } from '../../data/componentes';
 import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
   ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, CONECTORES, DIMM, DISIPADOR_M2, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO,
-  BASE_MONITOR, FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PASACABLES_Y, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
+  BASE_MONITOR, FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PASACABLES_Y, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TAPETE, TORRE_ESCRITORIO,
+  ZONAS_3D,
 } from './medidas';
+import { centrarLuces, girarLuces, giroDeCamara, luzDeEstudio, type LucesEstudio } from './iluminacion';
+import { Oclusion } from './oclusion';
 import {
   crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente,
   crearMateriales, crearModuloRam, crearSsd, crearTapete, geometriaCable, geometriaTubo, type ChasisModelo,
@@ -86,7 +88,7 @@ export class Mundo {
   private readonly camara = new THREE.PerspectiveCamera(34, 1, 0.5, 600);
   private readonly controles: OrbitControls;
   private readonly rayo = new THREE.Raycaster();
-  private readonly reloj = new THREE.Clock();
+  private readonly reloj = new THREE.Timer();
   private readonly zonas = new Map<string, Zona3D>();
   private readonly animados = new Map<THREE.Object3D, Animado>();
   private readonly etiquetasDiv = new Map<string, HTMLDivElement>();
@@ -123,6 +125,8 @@ export class Mundo {
   /** "Ver a través": la cara de la torre que mira hacia la cámara se vuelve transparente. */
   private rayosX = true;
   private escenaActual: Escena3DId | null = null;
+  private readonly luces: LucesEstudio;
+  private readonly oclusion: Oclusion;
   /** Al cambiar de escena las piezas saltan a su lugar en vez de cruzar la pantalla. */
   private saltar = false;
   private vista: Vista3D | null = null;
@@ -140,36 +144,11 @@ export class Mundo {
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     contenedor.appendChild(this.renderer.domElement);
     this.renderer.domElement.setAttribute('aria-label', 'Mesa de trabajo en 3D');
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.escena.environmentIntensity = 0.55;
-    pmrem.dispose();
-
-    const sol = new THREE.DirectionalLight(0xfff4e6, 2.4);
-    sol.position.set(22, 60, 28);
-    sol.castShadow = true;
-    sol.shadow.mapSize.set(2048, 2048);
-    const sc = sol.shadow.camera;
-    sc.left = -48;
-    sc.right = 48;
-    sc.top = 36;
-    sc.bottom = -36;
-    sc.near = 10;
-    sc.far = 140;
-    sol.shadow.bias = -0.0004;
-    sol.shadow.normalBias = 0.03;
-    this.escena.add(sol, new THREE.HemisphereLight(0xdfe8f2, 0x2a2d31, 0.55));
-    const relleno = new THREE.DirectionalLight(0xbcd3ff, 0.5);
-    relleno.position.set(-30, 25, -20);
-    this.escena.add(relleno);
+    // Luz de estudio (iluminacion.ts): entorno, luz principal con sombra, contraluz y rebote
+    this.luces = luzDeEstudio(this.escena, this.renderer);
+    this.oclusion = new Oclusion(this.renderer, this.escena, this.camara);
 
     const m = crearMateriales();
     this.m = m;
@@ -323,6 +302,14 @@ export class Mundo {
     const enMesa = v.escena === 'mesa';
     const enEscritorio = v.escena === 'escritorio' || v.escena === 'encendido';
     this.saltar = this.escenaActual !== v.escena;
+    if (this.saltar) {
+      // La sombra de la luz principal cubre la escena que se ve: la mesa, el chasis o el escritorio entero. La
+      // oclusión alcanza menos en la placa (ranuras y componentes) que en el escritorio.
+      if (enMesa) centrarLuces(this.luces, v3(0, 4, 0), TAPETE.ancho / 2 + 4);
+      else if (enEscritorio) centrarLuces(this.luces, v3(0, 18, -8), 100);
+      else centrarLuces(this.luces, v3(0, CHASIS3D.alto / 2, 0), 46);
+      this.oclusion.radio(enMesa ? 1.5 : enEscritorio ? 4 : 2.5);
+    }
     this.escenaActual = v.escena;
     this.grupoMesa.visible = enMesa;
     this.grupoChasis.visible = !enMesa;
@@ -852,6 +839,7 @@ export class Mundo {
     const w = Math.max(1, this.contenedor.clientWidth);
     const h = Math.max(1, this.contenedor.clientHeight);
     this.renderer.setSize(w, h, false);
+    this.oclusion.ajustar();
     this.css.setSize(w, h);
     this.camara.aspect = w / h;
     this.camara.updateProjectionMatrix();
@@ -859,8 +847,9 @@ export class Mundo {
 
   private readonly dibujar = () => {
     this.cuadro = requestAnimationFrame(this.dibujar);
+    this.reloj.update();
     const dt = Math.min(this.reloj.getDelta(), 0.1);
-    const t = this.reloj.elapsedTime;
+    const t = this.reloj.getElapsed();
     const a = 1 - Math.exp(-dt * 7);
 
     for (const an of this.animados.values()) {
@@ -909,7 +898,8 @@ export class Mundo {
       if (k >= 1) this.transicion = null;
     }
     this.controles.update();
-    this.renderer.render(this.escena, this.camara);
+    girarLuces(this.luces, giroDeCamara(this.camara, this.controles.target));
+    this.oclusion.dibujar(this.escena, this.camara);
     this.css.render(this.escena, this.camara);
     this.posicionarEtiquetas();
   };
@@ -928,6 +918,7 @@ export class Mundo {
         mt.dispose();
       }
     });
+    this.oclusion.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.css.domElement.remove();

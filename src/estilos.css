@@ -1026,7 +1026,8 @@ select {
   min-height: 320px;
   border-radius: var(--radio);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 35%, #3a4048 0%, #22262b 62%, #181a1d 100%);
+  /* Fondo de estudio: casi negro, con un halo suave detrás de la pieza (la luz del contraluz) */
+  background: radial-gradient(ellipse 75% 70% at 50% 42%, #2b2f35 0%, #17191c 58%, #0c0d0f 100%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(16, 18, 20, 0.18);
   touch-action: none;
 }
