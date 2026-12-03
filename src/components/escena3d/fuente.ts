@@ -1,7 +1,8 @@
 // Fuente Corsair CX650 (2023, no modular) hecha en código. Medidas del fabricante: 150 × 86 × 125 mm, ventilador de
 // 120 mm. Lo demás se midió en las fotos de producto de Corsair, usadas solo como referencia: el panel de atrás (panal
 // de agujeros, interruptor y entrada C14), la rejilla del ventilador, los rebordes de la carcasa y la calcomanía de los
-// costados. Sin el logo de la marca ni los sellos de certificación.
+// costados. La marca va solo como texto en la calcomanía, sin el logo de las velas ni los sellos de certificación. La
+// pintura con grano (mapasGrano) y el ventilador que brilla detrás de la rejilla vienen de la versión del PR #1.
 //
 // Ejes: x de atrás (0, el enchufe) hacia adelante (12,5, la salida de cables), y hacia arriba con el ventilador abajo
 // (y = 0), z a lo ancho con +z hacia el vidrio. Así la pone mundo.ts en la cubierta del chasis.
@@ -11,6 +12,7 @@
 // foto están junto al ventilador quedan abajo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mapasGrano, repetida } from './acabados';
 import { aspasEnCirculo, geometriaAspa } from './aspas';
 import { FUENTE } from './medidas';
 import type { Materiales } from './modelos';
@@ -157,7 +159,7 @@ function texturaCostado(): THREE.CanvasTexture {
   return textura(c);
 }
 
-/** Calcomanía de los costados (negro brillante) con el nombre del modelo, sin el logo de la marca. */
+/** Calcomanía de los costados (negro brillante) con la marca en texto (sin el logo) y el nombre del modelo. */
 function texturaCalcomania(): THREE.CanvasTexture {
   const ancho = L - 0.3;
   const alto = 4.3;
@@ -166,6 +168,20 @@ function texturaCalcomania(): THREE.CanvasTexture {
   g.beginPath();
   g.roundRect(0, 0, c.width, c.height, p(0.3));
   g.fill();
+  // "CORSAIR": mayúsculas espaciadas de 0,37 cm de alto, entre 1,7 y 4,3 cm desde atrás (donde va el logo en la foto,
+  // a su izquierda, no se dibuja nada)
+  g.fillStyle = '#ececec';
+  g.textBaseline = 'alphabetic';
+  g.font = `600 ${Math.round(p(0.52))}px "Segoe UI", Arial, sans-serif`;
+  const conEspacio = g as CanvasRenderingContext2D & { letterSpacing?: string };
+  conEspacio.letterSpacing = `${Math.round(p(0.12))}px`;
+  const marca = g.measureText('CORSAIR');
+  g.save();
+  g.translate(p(1.57), p(alto / 2 + 0.185));
+  g.scale(p(2.6) / marca.width, 1);
+  g.fillText('CORSAIR', 0, 0);
+  g.restore();
+  conEspacio.letterSpacing = '0px';
   // "CX650": letra condensada de 1,25 cm de alto entre 8,0 y 11,7 cm desde atrás
   g.fillStyle = '#f1f1f1';
   g.textBaseline = 'alphabetic';
@@ -404,11 +420,15 @@ function entradaC14(m: Materiales): THREE.Group {
   return g;
 }
 
-/** Ventilador de 120 mm (eje y): siete aspas negras, el cubo y el aro. */
+/** Ventilador de 120 mm (eje y): siete aspas negras, el cubo y el aro. El plástico es satinado: brilla detrás de la
+ *  rejilla y se distinguen las aspas, como en la foto. */
 function ventilador(): THREE.Group {
   const g = new THREE.Group();
-  const negro = new THREE.MeshStandardMaterial({ color: 0x151516, roughness: 0.55, side: THREE.DoubleSide });
-  const perfil = geometriaAspa({ r0: 1.9, r1: 5.55, axial: 0.9, grosor: 0.05, cuerda: [1.3, 1.7], barrido: 0.6, comba: 0.12, sentido: 1 });
+  // Adentro de la caja casi no llega luz directa: más reflejo del ambiente, como la luz que entra por la rejilla
+  const negro = new THREE.MeshStandardMaterial({ color: 0x25272b, roughness: 0.4, envMapIntensity: 1.6, side: THREE.DoubleSide });
+  // Cada aspa abarca 70–87 % de su séptimo de vuelta: entre una y otra queda un hueco por donde se ve el fondo oscuro
+  const paso = (Math.PI * 2) / 7;
+  const perfil = geometriaAspa({ r0: 1.9, r1: 5.55, axial: 0.9, grosor: 0.05, cuerda: [paso * 0.7, paso * 0.87], barrido: 0.6, comba: 0.12, sentido: 1 });
   g.add(aspasEnCirculo(perfil, negro, 7));
   g.add(malla(new THREE.CylinderGeometry(1.95, 1.95, 1.0, 40), negro));
   g.add(malla(new THREE.CylinderGeometry(5.8, 5.8, 1.1, 64, 1, true), negro));
@@ -461,19 +481,27 @@ export function crearCx650(m: Materiales): THREE.Group {
   const atras = texturasAtras();
   const abajo = texturasAbajo();
   const costado = texturaCostado();
+  // Pintura en polvo con grano: normales y rugosidad que se repiten cada 1,4 cm (cada cara va de 0 a 1 en UV, así que
+  // la repetición sale de su tamaño)
+  const grano = mapasGrano(1);
   // Corte bajo en la máscara: de cerca los agujeros se ven; de lejos (el promedio de la máscara baja de 0,5) la chapa no
   // desaparece, y se ve el color del panal oscuro en vez de una ventana abierta
-  const chapa = (map: THREE.Texture, alphaMap?: THREE.Texture) => new THREE.MeshStandardMaterial({
-    map, alphaMap: alphaMap ?? null, alphaTest: alphaMap ? 0.22 : 0, roughness: 0.62, metalness: 0.28,
-  });
+  const chapa = (ancho: number, alto: number, map: THREE.Texture, alphaMap?: THREE.Texture) => {
+    const mat = new THREE.MeshStandardMaterial({
+      map, alphaMap: alphaMap ?? null, alphaTest: alphaMap ? 0.22 : 0, roughness: 0.6, metalness: 0.35,
+      normalMap: repetida(grano.normal, ancho / 1.4, alto / 1.4), roughnessMap: repetida(grano.rugosidad, ancho / 1.4, alto / 1.4),
+    });
+    mat.normalScale.set(0.3, 0.3);
+    return mat;
+  };
   // Caras de la caja en el orden de BoxGeometry: +x (adelante), −x (atrás), +y (arriba), −y (ventilador), +z, −z
   const caja = malla(new RoundedBoxGeometry(L, H, W, 3, R), [
-    chapa(texturaLisa(W, H)),
-    chapa(atras.mapa, atras.alfa),
-    chapa(texturaLisa(L, W)),
-    chapa(abajo.mapa, abajo.alfa),
-    chapa(costado),
-    chapa(costado),
+    chapa(W, H, texturaLisa(W, H)),
+    chapa(W, H, atras.mapa, atras.alfa),
+    chapa(L, W, texturaLisa(L, W)),
+    chapa(L, W, abajo.mapa, abajo.alfa),
+    chapa(L, H, costado),
+    chapa(L, H, costado),
   ]);
   caja.position.set(L / 2, H / 2, 0);
   g.add(caja);
