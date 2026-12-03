@@ -186,6 +186,8 @@ export const ENFOQUES: Record<string, { zona: string; distancia: number; desde: 
   // La UPS de cerca: de frente a la derecha (luces y botón) y desde atrás (tomas, ventilador y cables)
   ups: { zona: 'UPS', distancia: 62, desde: [0.55, 0.38, 1] },
   'ups-atras': { zona: 'UPS', distancia: 62, desde: [0.4, 0.42, -1] },
+  // Sección "PC armado": todo el puesto de trabajo de frente, con la torre a la derecha (se ve por el vidrio)
+  armado: { zona: 'UPS', distancia: 185, desde: [-0.2, 0.42, 1], centro: [4, 18, -10] },
   todo: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   caja: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },
   bolsa: { zona: 'caja', distancia: 74, desde: [0.05, 0.72, 0.69] },

@@ -3,6 +3,7 @@ import type { ControlEscena3D } from './components/escena3d/Escena3D';
 import { registrarHerramientas } from './agente';
 import { Inicio } from './views/Inicio';
 import { Armado } from './views/Armado';
+import { PcArmado } from './views/PcArmado';
 import { Componentes } from './views/Componentes';
 import { Compatibilidad } from './views/Compatibilidad';
 import { Consumo } from './views/Consumo';
@@ -13,11 +14,12 @@ import type { IdComponente } from './data/componentes';
 import { estadoInicial, montajeDe, reducir, siguienteAccionAutomatica, type ArmadoEstado, type Modo } from './logic/armado';
 
 export type { Modo };
-export type Vista = 'inicio' | 'armado' | 'componentes' | 'compatibilidad' | 'consumo' | 'presupuesto' | 'encendido';
+export type Vista = 'inicio' | 'armado' | 'ensamblado' | 'componentes' | 'compatibilidad' | 'consumo' | 'presupuesto' | 'encendido';
 
 export const VISTAS: { id: Vista; texto: string }[] = [
   { id: 'inicio', texto: 'Inicio' },
   { id: 'armado', texto: 'Armado' },
+  { id: 'ensamblado', texto: 'PC armado' },
   { id: 'componentes', texto: 'Componentes' },
   { id: 'compatibilidad', texto: 'Compatibilidad' },
   { id: 'consumo', texto: 'Consumo' },
@@ -135,6 +137,8 @@ export default function App() {
         return;
       }
       if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      // En "PC armado" las flechas recorren las piezas (lo maneja la vista)
+      if (vista === 'ensamblado') return;
       const adelante = ev.key === 'ArrowRight';
       if (vista === 'armado' && modo === 'guiado') {
         dispatch({ tipo: adelante ? 'siguiente' : 'anterior' });
@@ -197,6 +201,7 @@ export default function App() {
           <Armado e={armado} dispatch={dispatch} automatico={automatico} setAutomatico={setAutomatico}
             vista3d={vista3d} setVista3d={setVista3d} control3d={control3d} />
         )}
+        {vista === 'ensamblado' && <PcArmado />}
         {vista === 'componentes' && <Componentes mostrarPruebas={modo === 'libre'} />}
         {vista === 'compatibilidad' && <Compatibilidad montaje={montaje} libre={modo === 'libre'} />}
         {vista === 'consumo' && (

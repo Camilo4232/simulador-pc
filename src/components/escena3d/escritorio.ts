@@ -23,6 +23,8 @@ export interface EscritorioModelo {
   entradaMonitor: THREE.Vector3;
   salidaTableta: THREE.Vector3;
   tomaUps: THREE.Vector3;
+  /** Cada periférico por separado (la sección "PC armado" los resalta). */
+  piezas: { monitor: THREE.Object3D; teclado: THREE.Object3D; mouse: THREE.Object3D; tableta: THREE.Object3D; ups: THREE.Object3D };
 }
 
 function bloque(w: number, h: number, d: number, mat: THREE.Material, r = 0.04): THREE.Mesh {
@@ -89,5 +91,6 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
     salidaTableta: PUERTO_TABLETA.clone().add(tab.position).add(new THREE.Vector3(0, 0, -1.4)),
     // Cara de la toma con batería donde se enchufa la torre (atrás, arriba a la izquierda vista desde atrás)
     tomaUps: u.toma.clone().add(u.grupo.position),
+    piezas: { monitor: mon.grupo, teclado: tec, mouse: mou, tableta: tab, ups: u.grupo },
   };
 }

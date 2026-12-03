@@ -206,3 +206,20 @@ describe('Modo libre', () => {
     expect(evaluar(montajeDe(e)).find((r) => r.id === 9)?.estado).toBe('incompatible');
   });
 });
+
+describe('PC armado', () => {
+  it('el equipo armado tiene todas las piezas en su lugar (memorias en A2 y B2, SSD en M.2_1, GPU arriba) y está apagado', async () => {
+    const { estadoArmadoCompleto } = await import('../logic/armado');
+    const e = estadoArmadoCompleto();
+    // Todo el armado físico (hasta el paso 12); el botón de encendido y la BIOS no cuentan: se muestra apagado
+    expect(TAREAS.filter((t) => t.paso <= 12 && t.id !== 'encender').every((t) => t.hecha(e))).toBe(true);
+    expect(e.piezas.socket).toBe('cpu');
+    expect(e.piezas.disipador).toBe('cooler');
+    expect([e.piezas.A2, e.piezas.B2].sort()).toEqual(['ram-1', 'ram-2']);
+    expect(e.piezas.M2_1).toBe('ssd');
+    expect(e.piezas.PCIE_SUP).toBe('gpu');
+    expect(e.piezas['chasis-fuente']).toBe('psu');
+    expect(e.flags.encendido).toBe(false);
+    expect(e.seleccion).toBeNull();
+  });
+});
