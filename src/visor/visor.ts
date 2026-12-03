@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { crearFrame4000D } from '../components/escena3d/chasis';
 import { crearFreezer36 } from '../components/escena3d/freezer';
 import { CHASIS3D } from '../components/escena3d/medidas';
+import { crearPa278qgv } from '../components/escena3d/monitor';
 import { crearCx650 } from '../components/escena3d/fuente';
 import { crearGpu } from '../components/escena3d/gpu';
 import { crearRyzen } from '../components/escena3d/cpu';
@@ -116,6 +117,18 @@ const PIEZAS: Record<string, { crear: (m: Materiales) => THREE.Object3D; vistas:
       { nombre: 'Abajo (ventilador)', dir: v(0.12, -1, 0.15), arriba: v(-1, 0, 0) },
       { nombre: 'Arriba (etiqueta de datos)', dir: v(0, 1, 0.001), arriba: v(0, 0, -1) },
       { nombre: 'Adelante (salida de cables)', dir: v(1, 0.25, 0.35), arriba: ARRIBA },
+    ],
+  },
+  monitor: {
+    // La pantalla mira hacia +z; el origen está en el escritorio, bajo el centro de la pantalla
+    crear: () => crearPa278qgv().grupo,
+    vistas: [
+      { nombre: 'Frente', dir: v(0, 0.08, 1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos', dir: v(0.75, 0.22, 1), arriba: ARRIBA },
+      { nombre: 'Atrás', dir: v(-0.2, 0.12, -1), arriba: ARRIBA },
+      { nombre: 'De lado', dir: v(1, 0.06, 0.02), arriba: ARRIBA },
+      { nombre: 'Atrás, desde abajo (puertos)', dir: v(0.25, -0.35, -1), arriba: ARRIBA },
+      { nombre: 'Tres cuartos de atrás', dir: v(-0.8, 0.3, -0.8), arriba: ARRIBA },
     ],
   },
   chasis: {

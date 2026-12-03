@@ -106,6 +106,11 @@ export const TORRE_ESCRITORIO = { x: 56, z: -14, giro: -Math.PI / 2 };
 export const FONDO_ESCRITORIO = -42.5;
 /** ASUS ProArt PA278QGV: 27" en 16:9 (pantalla de 59,8 × 33,6 cm, por la diagonal de 27"). */
 export const MONITOR = { x: -4, z: -22, ancho: 59.8, alto: 33.6, centroY: 31 };
+/**
+ * Base del monitor, en el sistema del monitor (origen en el escritorio bajo el centro de la pantalla, en el plano
+ * MONITOR.z, con z hacia el usuario): 24,6 × 19 cm, y su borde de adelante 6,3 cm delante de la pantalla.
+ */
+export const BASE_MONITOR = { ancho: 24.6, fondo: 19.04, alto: 1.25, frente: 7.5 };
 export const UPS3D = { x: -62, z: -8, ancho: 15, alto: 23, fondo: 36 };
 /** La pantalla HTML (BIOS) se dibuja a este tamaño en píxeles y se escala al monitor. */
 export const PANTALLA_PX = { ancho: 800, alto: 450 };

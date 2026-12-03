@@ -226,6 +226,35 @@ try {
     process.exit(0);
   }
 
+  if (process.argv.includes('--escritorio')) {
+    // El monitor en el paso 12 con todo conectado: de frente, desde atrás (cables sueltos y ordenados) y de lado; luego
+    // encendido en los pasos 13 y 14
+    await abrir('armado-guiado-12');
+    for (const [item, z] of [['cable-monitor', 'GPU_DP'], ['tablet', 'USB_TORRE'], ['combo', 'USB_TORRE'], ['cable-torre', 'UPS']]) {
+      await clic(`[data-pieza="${item}"]`);
+      const p = await zona(z);
+      await clicEn(p.x, p.y);
+      console.log(item, '→', await mensaje());
+    }
+    await acercarA('monitor', 0);
+    await captura('ma-monitor-de-frente');
+    await girar(0.4, 0.06);
+    await captura('mb-monitor-atras');
+    await clic('[data-accion="ordenar-escritorio"]');
+    await esperar(900);
+    await captura('mc-monitor-atras-ordenados');
+    await girar(-0.17, -0.04);
+    await captura('md-monitor-de-lado');
+    await acercarA('monitor', 2);
+    await girar(0.08, 0.1);
+    await captura('me-monitor-abajo-de-cerca');
+    await abrir('armado-guiado-13');
+    await captura('mf-paso13');
+    await abrir('armado-guiado-14');
+    await captura('mg-paso14');
+    process.exit(0);
+  }
+
   if (process.argv.includes('--solo-frente')) {
     // Chasis del paso 10 visto de frente y desde el lado cerrado, con "ver a través"
     await abrir('armado-guiado-10');

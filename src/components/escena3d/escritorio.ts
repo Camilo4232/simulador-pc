@@ -1,13 +1,14 @@
-// Escritorio del paso 12, hecho en código: mesa de madera, monitor ASUS ProArt PA278QGV (27", pantalla de 59,8 × 33,6 cm
-// por la diagonal), teclado y mouse Logitech MK540 (tamaño completo, con teclado numérico, como dice el documento),
-// tableta Wacom One M y la UPS. Lo que el documento no trae (base y columna del monitor, distribución del teclado, forma
-// del mouse y de la UPS) es esquema. Sin logos: las marcas van solo como texto.
+// Escritorio del paso 12, hecho en código: mesa de madera, monitor ASUS ProArt PA278QGV (en detalle en monitor.ts),
+// teclado y mouse Logitech MK540 (tamaño completo, con teclado numérico, como dice el documento), tableta Wacom One M y
+// la UPS. Lo que el documento no trae (distribución del teclado, forma del mouse y de la UPS) es esquema. Sin logos: las
+// marcas van solo como texto.
 //
 // Ejes del escritorio: x a lo ancho, y hacia arriba desde la superficie, z hacia quien mira (el monitor en −z).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mapaCepillado, mapasGrano, repetida, texturaDibujada, texturaMadera } from './acabados';
+import { mapasGrano, repetida, texturaDibujada, texturaMadera } from './acabados';
 import { MONITOR, UPS3D } from './medidas';
+import { crearPa278qgv } from './monitor';
 import type { Materiales } from './modelos';
 
 export interface EscritorioModelo {
@@ -59,66 +60,7 @@ function losa(ancho: number, fondo: number, alto: number, r: number, mat: THREE.
   return m;
 }
 
-// --- Monitor ------------------------------------------------------------------------------------------------------
-
-function monitor(nombre: string): { grupo: THREE.Group; pantalla: THREE.Mesh } {
-  const g = new THREE.Group();
-  const { x, z, ancho, alto, centroY } = MONITOR;
-  const { normal, rugosidad } = mapasGrano(1 / 30);
-  const carcasa = new THREE.MeshStandardMaterial({ color: 0x1a1b1e, metalness: 0.15, roughness: 0.62, normalMap: normal, roughnessMap: rugosidad });
-  carcasa.normalScale.set(0.25, 0.25);
-  const bisel = new THREE.MeshStandardMaterial({ color: 0x0d0e10, metalness: 0.1, roughness: 0.45 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3c40, metalness: 0.85, roughness: 0.38, roughnessMap: mapaCepillado(6) });
-
-  // Base rectangular con cantos redondeados y columna con el agujero para ordenar cables
-  g.add(en(losa(26, 20, 1.0, 2.2, metal, 0.3), x, 0, z + 1));
-  const zCol = z - 3.1;
-  const columna = bloque(5.4, centroY + 2, 2.4, metal, 0.6);
-  columna.position.set(x, 0.6, zCol);
-  g.add(columna);
-  const agujero = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 }));
-  agujero.scale.y = 1.6;
-  agujero.rotation.y = Math.PI;
-  agujero.position.set(x, 9, zCol - 1.21);
-  g.add(agujero);
-
-  // Cuerpo: carcasa de atrás (más honda arriba del centro, donde va la electrónica) y el marco de adelante
-  const marcoAncho = ancho + 1.2;
-  const marcoAlto = alto + 2.6;
-  const yMarco = centroY - alto / 2 - 1.9;
-  g.add(en(bloque(marcoAncho, marcoAlto, 1.8, carcasa, 0.35), x, yMarco, z + 0.15));
-  g.add(en(bloque(ancho * 0.7, alto * 0.62, 1.4, carcasa, 0.9), x, centroY - alto * 0.22, z - 1.2));
-  // Bisel fino de 3 lados y "mentón" más grueso abajo, con el nombre del modelo
-  const frente = new THREE.Group();
-  frente.add(en(bloque(marcoAncho, 0.5, 0.2, bisel, 0.05), x, centroY + alto / 2 + 0.05, z + 1.12));
-  frente.add(en(bloque(0.55, alto + 0.6, 0.2, bisel, 0.05), x - ancho / 2 - 0.3, centroY - alto / 2 - 0.05, z + 1.12));
-  frente.add(en(bloque(0.55, alto + 0.6, 0.2, bisel, 0.05), x + ancho / 2 + 0.3, centroY - alto / 2 - 0.05, z + 1.12));
-  frente.add(en(bloque(marcoAncho, 1.9, 0.3, carcasa, 0.1), x, yMarco, z + 1.08));
-  g.add(frente);
-  const textoNombre = texturaDibujada(`monitor-${nombre}`, 1024, 96, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#c9ccd1';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = '600 54px "Segoe UI", Arial, sans-serif';
-    c.fillText(nombre, w / 2, h / 2);
-  });
-  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.12), new THREE.MeshStandardMaterial({ map: textoNombre, transparent: true, roughness: 0.6 }));
-  rotulo.position.set(x, yMarco + 0.85, z + 1.24);
-  g.add(rotulo);
-  // Luz de encendido y botones abajo a la derecha
-  for (let i = 0; i < 5; i++) g.add(en(bloque(0.5, 0.18, 0.5, bisel, 0.08), x + ancho / 2 - 2 - i * 1.1, yMarco - 0.1, z + 0.4));
-
-  // Pantalla: panel mate (antirreflejo) con un poco de brillo para que se note apagada
-  const pantalla = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshPhysicalMaterial({
-    color: 0x040506, roughness: 0.32, metalness: 0.0, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 0.9,
-  }));
-  pantalla.position.set(x, centroY, z + 1.22);
-  g.add(pantalla);
-  // Unión de la columna con la carcasa (bisagra)
-  g.add(en(bloque(10, 6, 1.3, metal, 0.4), x, centroY - 4, z - 2.4));
-  return { grupo: g, pantalla };
-}
+// El monitor ProArt PA278QGV está en detalle en monitor.ts (medido en las fotos de ASUS).
 
 // --- Teclado MK540 ------------------------------------------------------------------------------------------------
 
@@ -364,9 +306,11 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
   const patas = new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.7, roughness: 0.4 });
   for (const x of [-88, 88]) for (const z of [-40, 32]) g.add(en(bloque(4, 70, 4, patas, 0.3), x, -73, z));
 
-  const mon = monitor(nombres.monitor);
+  // Monitor (monitor.ts): su origen va en el escritorio, bajo el centro de la pantalla
+  const { x, z } = MONITOR;
+  const mon = crearPa278qgv();
+  mon.grupo.position.set(x, 0, z);
   g.add(mon.grupo);
-  const { x } = MONITOR;
 
   const tec = teclado();
   tec.position.set(x + 2, 0, 16);
@@ -386,7 +330,7 @@ export function crearEscritorio(_m: Materiales, nombres: { monitor: string; ups:
     grupo: g,
     pantalla: mon.pantalla,
     upsPantalla: u.pantalla,
-    entradaMonitor: new THREE.Vector3(x + 9, MONITOR.centroY - 12, MONITOR.z - 1.4),
+    entradaMonitor: mon.entrada.clone().add(new THREE.Vector3(x, 0, z)),
     salidaTableta: new THREE.Vector3(x - 42 + 13, 0.6, 8),
     tomaUps: new THREE.Vector3(UPS3D.x + 3, UPS3D.alto - 4, UPS3D.z - UPS3D.fondo / 2),
   };

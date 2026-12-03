@@ -9,7 +9,7 @@ import { MODULOS_RAM, RANURAS_M2, type ArmadoEstado } from '../../logic/armado';
 import { CHASIS, ESCRITORIO, MESA, MESA_INICIO } from '../escenas/zonas';
 import {
   ALTURA_PLACA, BANDEJA_Z, CAJA, CHASIS3D, CONECTORES, DIMM, DISIPADOR_M2, DISIPADOR_M2_FUERA, ENFOQUE_DEL_PASO, ENFOQUES, FONDO_ESCRITORIO,
-  FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PASACABLES_Y, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
+  BASE_MONITOR, FUENTE, GPU, M2, MONITOR, PALANCA, PANTALLA_PX, PASACABLES_Y, PCIE, PLACA_CM, PLACA_EN_CHASIS, RANURAS_DIMM, SOCKET, TORRE_ESCRITORIO, ZONAS_3D,
 } from './medidas';
 import {
   crearBolsa, crearBrazo, crearCaja, crearChasis, crearCpu, crearDisipadorTorre, crearEscritorio, crearFuente,
@@ -522,6 +522,9 @@ export class Mundo {
     const led = this.chasis.grupo.getObjectByName('led-encendido') as THREE.Mesh | undefined;
     // El aro del botón se prende blanco, como en el FRAME 4000D
     if (led) (led.material as THREE.MeshStandardMaterial).emissive.set(on ? 0xdfe9ff : 0x000000);
+    // La luz del monitor (a la izquierda del botón de encendido) se prende blanca con el equipo
+    const ledMonitor = this.escritorio.grupo.getObjectByName('led-monitor') as THREE.Mesh | undefined;
+    if (ledMonitor) (ledMonitor.material as THREE.MeshStandardMaterial).emissive.set(on ? 0xe8f0ff : 0x000000);
 
     const ordenados = !!e.flags['ordenar-escritorio'];
     const clave = JSON.stringify([e.cables['cable-monitor'], e.cables.tablet, e.cables.combo, e.cables['cable-torre'], e.piezas.PCIE_SUP, e.piezas.PCIE_INF, ordenados]);
@@ -554,11 +557,19 @@ export class Mundo {
     const finMon = mon ? punto(mon) : null;
     if (finMon) {
       const ini = this.escritorio.entradaMonitor;
+      // Enchufe DisplayPort en la entrada de atrás del monitor (mira hacia la pared, −z)
+      const enchufeDp = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.95, 2.3), negro);
+      enchufeDp.position.copy(ini).add(v3(0, 0, -1.15));
+      enchufeDp.castShadow = true;
+      this.cablesEscritorio.add(enchufeDp);
+      // Borde de atrás de la base del monitor: el cable ordenado pasa sobre ella y baja después
+      const atrasBase = MONITOR.z + BASE_MONITOR.frente - BASE_MONITOR.fondo;
+      const sobreBase = BASE_MONITOR.alto + 0.45;
       tubo(ordenados
         // Baja por detrás del monitor, pasa sobre su base y sigue por el borde del escritorio
-        ? [ini, fuera(ini, 2), v3(ini.x, 1.7, ini.z - 2), v3(ini.x, 1.7, -31), v3(ini.x, 0.5, -32.5), v3(ini.x, 0.5, F), v3(finMon.x, 0.5, F),
+        ? [ini, fuera(ini, 2.6), v3(ini.x, sobreBase, ini.z - 2.6), v3(ini.x, sobreBase, atrasBase - 0.6), v3(ini.x, 0.5, atrasBase - 2.2), v3(ini.x, 0.5, F), v3(finMon.x, 0.5, F),
           v3(finMon.x, 0.5, finMon.z - 2.5), fuera(finMon, 2.5), finMon]
-        : [ini, v3(ini.x + 2, 5, ini.z - 6), v3(ini.x + 24, 0.6, -36), v3(finMon.x - 5, 0.8, finMon.z - 5), v3(finMon.x - 1, finMon.y - 9, finMon.z - 5), fuera(finMon, 2.5), finMon], 0.35);
+        : [ini, fuera(ini, 2.6), v3(ini.x + 2, 5, ini.z - 7), v3(ini.x + 24, 0.6, atrasBase - 3), v3(finMon.x - 5, 0.8, finMon.z - 5), v3(finMon.x - 1, finMon.y - 9, finMon.z - 5), fuera(finMon, 2.5), finMon], 0.35);
     }
     const usb = punto('USB_TORRE');
     if (usb && e.cables.tablet) {
